@@ -25,9 +25,7 @@ pip install playwright pillow && npm run test:e2e
 
 ## النشر
 
-1. في إعدادات المستودع، صفحة Pages، اجعل المصدر GitHub Actions.
-2. في Settings ثم Secrets and variables ثم Actions ثم Variables أضف `PAGES_ENABLED` بقيمة `true`.
-3. لنطاق فرعي أضف المتغير `SITE_URL` (مثل `https://diwan.murshiduk.com/`)، واكتب النطاق في صفحة Pages، وأضف سجل CNAME يشير إلى `imadmfas.github.io`.
+العنوان `https://diwan.murshiduk.com/` مثبت في الحقل `url` من `content/site.json`، ومصدر Pages هو GitHub Actions، وسجل CNAME باسم `diwan` يشير إلى `imadmfas.github.io`.
 
 كل تعديل على `main` يُختبر ثم يُبنى ويُنشر. ويُعاد البناء كل صباح لنشر القصائد المجدولة، ويوقف GitHub هذا الجدول في المستودعات العامة بعد ٦٠ يومًا بلا نشاط، وأي حفظ يعيده بعد تفعيله من صفحة Actions.
 

@@ -2,7 +2,7 @@
 """اختبار المتصفح الفعلي. يحتاج: npm run build، ثم python3 tests/e2e.py [مسار كروم]"""
 import sys, json, base64, subprocess, time, os, struct, wave, re
 from playwright.sync_api import sync_playwright
-U = 'http://localhost:4199/diwan/'; R = []; E = []
+U = 'http://localhost:4199/'; R = []; E = []
 def ok(n, c, x=''):
     R.append((n, bool(c))); print('✔' if c else '✖', n, '' if c else x, flush=True)
 srv = subprocess.Popen(['node', 'tools/serve.mjs'], env={**os.environ, 'PORT': '4199'}, stdout=subprocess.DEVNULL); time.sleep(1)
