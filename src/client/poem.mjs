@@ -1,0 +1,77 @@
+import { $, $$, B, S, save, toast, db, open, copy, cite, pUrl, setTheme, toggleFav } from './core.mjs'; import { stripMarks, num, nVerses, esc } from '../lib/arabic.mjs';
+const id = $('.qasida').dataset.id, poem = $('#poem'), root = document.documentElement; let d, p, sel = new Set();
+const act = n => $(`.bar [data-act=${n}]`);
+function layout() { // عمودان إن اتسعت الشاشة لأطول بيت، وإلا فصدر فوق عجز
+  const m = S.set.layout || 'auto'; poem.classList.toggle('center', m === 'center'); poem.classList.remove('stack'); poem.style.removeProperty('--sw');
+  if (m === 'center') return; const room = poem.parentElement.clientWidth;
+  let need = 0; const wide = innerWidth >= 760 && m !== 'stack';
+  if (wide) { need = Math.max(...$$('.txt', poem).map(t => t.scrollWidth)) + 5.2 * 16; poem.style.width = ''; }
+  if (!wide || need > room || poem.scrollWidth > room + 1) { poem.classList.add('stack'); poem.style.setProperty('--sw', '34rem'); }
+}
+const originals = new Map();
+function marks() {
+  const hide = S.set.marks === false, w = document.createTreeWalker(poem, NodeFilter.SHOW_TEXT); let n;
+  while ((n = w.nextNode())) { if (!originals.has(n)) originals.set(n, n.data); n.data = hide ? stripMarks(originals.get(n)) : originals.get(n); }
+}
+function settings() {
+  const s = S.set, r = (k, l, min, max, step, def) => `<label>${l}<input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${parseFloat(s[k]) || def}"></label>`;
+  const g = (k, l, o, cur) => `<fieldset class="seg"><legend>${l}</legend>${o.map(([v, t]) => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${v === cur}">${t}</button>`).join('')}</fieldset>`;
+  const base = innerWidth < 760 ? 1.4 : 1.62, dl = $('#settings');
+  dl.innerHTML = `<div class="set"><h2>إعدادات القراءة</h2>${g('theme', 'الخلفية', [['day', 'عاجي'], ['sepia', 'ورقي معتّق'], ['night', 'حبري']], root.dataset.theme)}${g('font', 'الخط', [['amiri', 'أميري'], ['naskh', 'نسخ'], ['ruqaa', 'رقعة'], ['kufi', 'كوفي']], s.font || 'amiri')}${r('fs', 'حجم الخط', 1.1, 2.8, .05, base)}${r('lh', 'تباعد الأسطر', 1.6, 2.8, .1, 2)}${r('gap', 'المسافة بين الأبيات', 0, 2, .1, .55)}${g('layout', 'عرض القصيدة', [['auto', 'تلقائي'], ['stack', 'متتابع'], ['center', 'متوسّط']], s.layout || 'auto')}${g('marks', 'التشكيل', [['on', 'ظاهر'], ['off', 'مخفي']], s.marks === false ? 'off' : 'on')}<div class="row"><button type="button" class="close" data-act="close">تم</button><button type="button" class="close" data-reset>استعادة الأصل</button></div></div>`;
+  dl.oninput = e => { const k = e.target.dataset.k; if (!k) return; s[k] = e.target.value + (k === 'lh' ? '' : 'rem'); root.style.setProperty('--' + k, s[k]); save(); layout(); };
+  dl.onchange = null;
+  $$('.seg button', dl).forEach(b => b.onclick = () => { const { k, v } = b.dataset; $$(`button[data-k=${k}]`, dl).forEach(x => x.setAttribute('aria-pressed', x === b)); if (k === 'theme') setTheme(v); else { s[k] = k === 'marks' ? v === 'on' : v; if (k === 'font') root.dataset.font = v; save(); if (k === 'marks') marks(); } document.fonts.ready.then(layout); });
+  $('[data-reset]', dl).onclick = () => { S.set = { theme: s.theme }; save(); ['fs', 'lh', 'gap'].forEach(k => root.style.removeProperty('--' + k)); delete root.dataset.font; marks(); layout(); dl.close(); toast('عادت الإعدادات إلى أصلها.'); };
+  open(dl);
+}
+function select(v, on = !sel.has(v)) {
+  on ? sel.add(v) : sel.delete(v); const b = $(`[data-v="${v}"]`, poem); b.toggleAttribute('data-sel', on); $('.vn', b).setAttribute('aria-pressed', on);
+  const n = sel.size, bar = $('.selbar'); bar.hidden = !n; $('b', bar).textContent = n ? nVerses(n) : '';
+}
+const chosen = () => [...sel].sort((a, b) => a - b), clear = () => [...sel].forEach(v => select(v, false));
+async function scanView(btn) {
+  const on = btn.getAttribute('aria-pressed') !== 'true'; btn.setAttribute('aria-pressed', on); $$('.ft', poem).forEach(x => x.remove()); if (!on) return;
+  const { scan } = await import('../lib/arud.mjs'), { feetHTML } = await import('./feet.mjs');
+  $$('.bayt', poem).forEach(b => { const v = p.verses[b.dataset.v]; b.insertAdjacentHTML('beforeend', feetHTML(scan(v.s, p.meter)) + feetHTML(scan(v.a, p.meter))); });
+  toast('تقطيع آلي على بحر ' + p.meter + '.');
+}
+function immerse() {
+  document.body.classList.add('immersed'); const x = document.createElement('button'); x.className = 'exit'; x.textContent = 'عودة'; document.body.append(x);
+  const upd = () => { const m = innerHeight * .45; $$('.bayt', poem).forEach(b => { const r = b.getBoundingClientRect(); b.classList.toggle('near', r.top < m + 90 && r.bottom > m - 90); }); };
+  const out = () => { document.body.classList.remove('immersed'); x.remove(); removeEventListener('scroll', upd); removeEventListener('keydown', key); if (document.fullscreenElement) document.exitFullscreen(); act('immerse').focus(); }, key = e => e.key === 'Escape' && out();
+  x.onclick = out; addEventListener('scroll', upd, { passive: true }); addEventListener('keydown', key); poem.scrollIntoView(); upd(); x.focus(); document.documentElement.requestFullscreen?.().catch(() => {});
+}
+function shareSheet() {
+  const s = $('#share'), url = d.url + `qasida/${id}/`, t = encodeURIComponent(`«${p.plain}» من ديوان رحلة روح`), u = encodeURIComponent(url);
+  s.innerHTML = `<div class="set"><h2>مشاركة القصيدة</h2><div class="links">${navigator.share ? '<button data-s="native">مشاركة عبر التطبيقات</button>' : ''}<button data-s="link">نسخ الرابط</button><button data-s="text">نسخ القصيدة كاملة</button><a href="${B}bitaqa/?p=${id}&v=${(p.excerpt || 0) + 1}">بطاقة مصورة</a><a href="https://wa.me/?text=${t}%20${u}" target="_blank" rel="noopener">واتساب</a><a href="https://t.me/share/url?url=${u}&text=${t}" target="_blank" rel="noopener">تيليغرام</a><a href="https://www.facebook.com/sharer/sharer.php?u=${u}" target="_blank" rel="noopener">فيسبوك</a><button data-s="col">إضافة إلى مجموعة</button></div><button class="close" data-act="close">إغلاق</button></div>`;
+  s.onclick = e => { const k = e.target.dataset.s; if (!k) return; if (k === 'native') navigator.share({ title: p.plain, url }).catch(() => {}); if (k === 'link') copy(url, 'نُسخ الرابط.'); if (k === 'text') copy(cite(d, p, p.verses.map((_, i) => i))); if (k === 'col') return collect(s); s.close(); };
+  s.showModal();
+}
+function collect(s) {
+  s.innerHTML = `<form class="set" method="dialog"><h2>إضافة إلى مجموعة</h2><label>اسم المجموعة<input name="n" required maxlength="40" list="cl" autocomplete="off"></label><datalist id="cl">${Object.keys(S.cols).map(k => `<option value="${esc(k)}">`).join('')}</datalist><button class="btn">أضف القصيدة</button></form>`;
+  $('form', s).onsubmit = e => { const n = e.target.n.value.trim(); if (!n) return e.preventDefault(); (S.cols[n] ??= []).includes(id) || S.cols[n].push(id); save(); toast(`أضيفت إلى «${n}».`); }; $('input', s).focus();
+}
+function noteSheet(html) { const n = $('#note'); n.innerHTML = html; return open(n); }
+export default async function () {
+  S.hist = [{ p: id, t: Date.now() }, ...S.hist.filter(h => h.p !== id)].slice(0, 60); save();
+  act('fav').setAttribute('aria-pressed', S.fav.includes(id)); if (S.set.marks === false) marks(); layout(); document.fonts.ready.then(layout); addEventListener('resize', layout);
+  d = await db(); p = d.by[id];
+  poem.addEventListener('click', e => {
+    const f = e.target.closest('.fn'); if (f) { const n = p.notes[f.dataset.n - 1]; noteSheet(`<div class="set"><h2>${esc(n.word)}</h2><p class="v">${esc(n.text)}</p><button class="close" data-act="close">إغلاق</button></div>`); return; }
+    if (String(getSelection())) return; const b = e.target.closest('.bayt'); if (b) select(+b.dataset.v);
+  });
+  const go = {
+    settings, scan: () => scanView(act('scan')), immerse, share: shareSheet, fav() { const on = toggleFav(id); act('fav').setAttribute('aria-pressed', on); toast(on ? 'أضيفت إلى المفضلة.' : 'أزيلت من المفضلة.'); },
+    listen: () => import('./audio.mjs').then(m => m.default(p, d)),
+    'v-copy': () => { copy(cite(d, p, chosen()), 'نُسخ مع اسم الشاعر والقصيدة.'); clear(); },
+    'v-save': () => { for (const v of chosen()) if (!S.verses.some(x => x.p === id && x.v === v)) S.verses.unshift({ p: id, v }); save(); toast('حُفظ في مكتبتك.'); clear(); },
+    'v-card': () => location.href = `${B}bitaqa/?p=${id}&v=${chosen().map(v => v + 1).join(',')}`,
+    'v-link': () => { copy(d.url + `qasida/${id}/#b${chosen()[0] + 1}`, 'نُسخ رابط البيت.'); clear(); },
+    'v-note': () => { const v = chosen()[0], k = id + ':' + v, n = noteSheet(`<form class="set" method="dialog"><h2>ملاحظة على البيت ${num(v + 1)}</h2><textarea name="t" rows="5" aria-label="نص الملاحظة">${esc(S.notes[k] || '')}</textarea><button class="btn">احفظ الملاحظة</button></form>`); $('form', n).onsubmit = e => { const t = e.target.t.value.trim(); t ? S.notes[k] = t : delete S.notes[k]; save(); toast(t ? 'حُفظت الملاحظة.' : 'حُذفت الملاحظة.'); clear(); }; $('textarea', n).focus(); },
+    'v-clear': clear,
+  };
+  $('.qasida').addEventListener('click', e => go[e.target.closest('[data-act]')?.dataset.act]?.());
+  let tm; const mid = () => { const y = innerHeight / 2, b = $$('.bayt', poem).findLast(b => b.getBoundingClientRect().top < y); S.pos[id] = b ? +b.dataset.v : 0; save(); };
+  addEventListener('scroll', () => { clearTimeout(tm); tm = setTimeout(mid, 400); }, { passive: true });
+  if (new URLSearchParams(location.search).has('listen') && p.audio) go.listen();
+}

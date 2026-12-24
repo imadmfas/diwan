@@ -1,0 +1,10 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import { norm, findRange, nVerses, stripMarks, esc } from '../src/lib/arabic.mjs'; import { scan, detect, rawi } from '../src/lib/arud.mjs'; import { toText, fromText } from '../src/client/format.mjs';
+const P = fs.readdirSync('content/poems').map(f => JSON.parse(fs.readFileSync('content/poems/' + f)));
+test('سلامة قاعدة البيانات', () => { const ids = new Set(P.map(p => p.id)); assert.equal(ids.size, P.length); for (const p of P) { assert.ok(p.title && p.meter && p.verses.length, p.id); for (const v of p.verses) assert.ok(v.s.trim() && v.a.trim(), p.id); for (const n of p.notes || []) assert.ok(n.at <= p.verses[n.v][n.h ? 'a' : 's'].length); } });
+test('التحرير لا يغيّر حرفًا من النص', () => { for (const p of P) { const t = toText(p), r = fromText(t.text, t.notes); assert.deepEqual(r.verses, p.verses, p.id); assert.deepEqual(r.notes, p.notes, p.id); } });
+test('البحث يوحّد الهمزات والتشكيل ويعيد الموضع في الأصل', () => { assert.equal(norm('الأُفُقِ، إلى'), 'الافق الي'); const s = 'وصبحُ الأُفُقِ يضيء', r = findRange(s, 'الافق'); assert.equal(s.slice(...r), 'الأُفُقِ'); assert.equal(findRange(s, 'غيم'), null); assert.ok(findRange(s, 'الأُفُقِ', true)); });
+test('البحور على شواهد معروفة', () => { for (const [t, m] of [['قِفا نَبكِ مِن ذِكرى حَبيبٍ وَمَنزِلِ', 'الطويل'], ['وُلِدَ الهُدى فَالكائِناتُ ضِياءُ', 'الكامل'], ['الخَيلُ وَاللَيلُ وَالبَيداءُ تَعرِفُني', 'البسيط'], ['سَلوا قَلبي غَداةَ سَلا وَثابا', 'الوافر']]) assert.deepEqual(detect(t), [m]); assert.equal(scan('قِفا نَبكِ ذِكرى حَبيبٍ وَمَنزِلِ', 'الطويل'), null); });
+test('الروي', () => { assert.deepEqual([rawi(['عَلى مَعانيهِ', 'في مَبانيهِ']).letter, rawi(['نَحوَ البِداياتِ', 'كُلَّ حَكاياتي']).letter, rawi(['قَد غَرِقوا']).mode], ['ه', 'ت', 'مضمومة']); });
+test('تمييز العدد', () => assert.deepEqual([1, 2, 5, 11, 100, 652].map(nVerses), ['بيت واحد', 'بيتان', '٥ أبيات', '١١ بيتًا', '١٠٠ بيت', '٦٥٢ بيتًا']));
+test('تعقيم المخرجات', () => assert.equal(esc('<img onerror="x">'), '&lt;img onerror=&quot;x&quot;&gt;'));

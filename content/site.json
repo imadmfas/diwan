@@ -1,0 +1,28 @@
+{
+ "url": "https://imadmfas.github.io/diwan/",
+ "repo": "imadmfas/diwan",
+ "official": "https://drimad.net/",
+ "heroVerse": {
+  "poem": "mukabadat-alqarid",
+  "v": 0
+ },
+ "poemOfDay": null,
+ "featured": [
+  "sifr-algharib",
+  "ala-atlal-layla",
+  "lutf-allah-akbar"
+ ],
+ "featuredByPoet": false,
+ "home": [
+  "today",
+  "journey",
+  "moods",
+  "featured",
+  "numbers",
+  "poet"
+ ],
+ "bio": "",
+ "milestones": [],
+ "videos": [],
+ "gallery": []
+}
