@@ -9,6 +9,8 @@ let tm; export function toast(msg, act, fn) {
   t.classList.add('on'); clearTimeout(tm); tm = setTimeout(() => t.classList.remove('on'), act ? 12000 : 2600);
 }
 let dbp; export const db = () => dbp ??= fetch(B + 'data/diwan.json').then(r => { if (!r.ok) throw Error(r.status); return r.json(); }).then(d => { d.by = Object.fromEntries(d.poems.map(p => [p.id, p])); return d; }).catch(e => { dbp = null; toast('تعذّر تحميل بيانات الديوان. تحقق من الاتصال ثم أعد فتح الصفحة.'); throw e; });
+/** تقطيع القصيدة كما حُسب وقت البناء */
+export const taqti = id => fetch(`${B}data/taqti/${id}.json`).then(r => { if (!r.ok) throw Error(r.status); return r.json(); }).then(L => L.map(([s, a]) => { const f = x => x && x.map(([text, name, pat, change]) => ({ text, name, pat, change })); return { s: f(s), a: f(a) }; })).catch(e => { toast('تعذّر تحميل التقطيع. تحقق من الاتصال.'); throw e; });
 export const pUrl = (id, v) => `${B}qasida/${id}/${v != null ? '#b' + (v + 1) : ''}`;
 export async function copy(t, msg = 'نُسخ النص.') { try { await navigator.clipboard.writeText(t); } catch { const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); } toast(msg); }
 export const open = d => { if (typeof d === 'string') d = $(d); d.showModal(); d.onclick = e => { if (e.target === d) d.close(); }; return d; };

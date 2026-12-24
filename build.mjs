@@ -8,9 +8,11 @@ const url = (process.env.SITE_URL || site.url).replace(/\/?$/, '/'), B = new URL
 const P = fs.readdirSync('content/poems').filter(f => f.endsWith('.json')).map(f => J('content/poems/' + f))
   .filter(p => p.status === 'published' && (!p.publishAt || p.publishAt <= now)).sort((a, b) => a.order - b.order);
 if (!P.length) throw Error('لا توجد قصائد منشورة');
+const scans = {};
 for (const p of P) {
   p.rawi = p.rawiFixed || rawi(p.verses.map(v => v.a));
   const sc = scanPoem(p.verses, p.meter), qf = {}; let ok = 0; for (const x of sc) { ok += !!x.s + !!x.a; const q = qafiya(x.a); if (q) qf[q] = (qf[q] || 0) + 1; }
+  scans[p.id] = sc.map(x => ['s', 'a'].map(h => x[h] && x[h].map(f => [f.text, f.name, f.pat, f.change])));
   p.qafiya = Object.entries(qf).sort((a, b) => b[1] - a[1])[0]?.[0]; p.rhyme = rhymeLetters(p.verses.map(v => v.a));
   p.scan = { ok, total: p.verses.length * 2 };
   p.og = fs.existsSync(`static/og/${p.id}.jpg`) ? `og/${p.id}.jpg` : null; p.notes ??= [];
@@ -37,6 +39,7 @@ const html = { 'index.html': T.home(C), 'diwan/index.html': T.library(C), 'iktas
 P.forEach((p, i) => html[`qasida/${p.id}/index.html`] = T.poemPage(C, p, P[i - 1], P[i + 1])); d.babs.forEach(b => html[`bab/${BABS[b.n].slug}/index.html`] = T.babPage(C, b)); pages.forEach(p => html[`${p.id}/index.html`] = T.legal(C, p));
 for (const [f, s] of Object.entries(html)) wr(f, s);
 wr('data/diwan.json', JSON.stringify({ title: d.title, poet: d.poet, babs: d.babs, url, featured: site.featured, today: site.poemOfDay, poems: P.map(({ status, og, story, ...p }) => ({ ...p, plain: stripMarks(p.title) })) }));
+for (const [id, x] of Object.entries(scans)) wr(`data/taqti/${id}.json`, JSON.stringify(x));
 wr('manifest.webmanifest', JSON.stringify({ name: 'رحلة روح، ديوان شعر', short_name: 'رحلة روح', description: 'ديوان أ.د. عماد محمد فرحان الدليمي', lang: 'ar', dir: 'rtl', start_url: B, scope: B, id: B, display: 'standalone', background_color: '#102622', theme_color: '#102622', categories: ['books', 'education'], icons: [[192, 'any'], [512, 'any'], [512, 'maskable']].map(([s, p]) => ({ src: `${B}icons/${p === 'maskable' ? 'maskable-' : ''}${s}.png`, sizes: `${s}x${s}`, type: 'image/png', purpose: p })), shortcuts: [['الديوان', 'diwan/'], ['البحث', 'bahth/'], ['مكتبتي', 'maktabati/']].map(([name, u]) => ({ name, url: B + u })) }));
 const pub = Object.entries(html).filter(([, s]) => !s.includes('content="noindex"')).map(([f]) => url + f.replace('index.html', ''));
 wr('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${pub.map(u => `<url><loc>${u}</loc></url>`).join('')}</urlset>`);

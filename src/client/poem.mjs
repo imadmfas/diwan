@@ -1,4 +1,4 @@
-import { $, $$, B, S, save, toast, db, open, copy, cite, pUrl, setTheme, toggleFav } from './core.mjs'; import { stripMarks, num, nVerses, esc } from '../lib/arabic.mjs';
+import { $, $$, B, S, save, toast, db, open, copy, cite, pUrl, setTheme, toggleFav, taqti } from './core.mjs'; import { stripMarks, num, nVerses, esc } from '../lib/arabic.mjs';
 const id = $('.qasida').dataset.id, poem = $('#poem'), root = document.documentElement; let d, p, sel = new Set();
 const act = n => $(`.bar [data-act=${n}]`);
 function layout() { // عمودان إن اتسعت الشاشة لأطول بيت، وإلا فصدر فوق عجز
@@ -31,8 +31,8 @@ function select(v, on = !sel.has(v)) {
 const chosen = () => [...sel].sort((a, b) => a - b), clear = () => [...sel].forEach(v => select(v, false));
 async function scanView(btn) {
   const on = btn.getAttribute('aria-pressed') !== 'true'; btn.setAttribute('aria-pressed', on); $$('.ft', poem).forEach(x => x.remove()); if (!on) return;
-  const { scanPoem } = await import('../lib/arud.mjs'), { feetHTML } = await import('./feet.mjs');
-  const sc = scanPoem(p.verses, p.meter); $$('.bayt', poem).forEach(b => { const x = sc[b.dataset.v]; b.insertAdjacentHTML('beforeend', feetHTML(x.s) + feetHTML(x.a)); });
+  const sc = await taqti(id), { feetHTML } = await import('./feet.mjs');
+  $$('.bayt', poem).forEach(b => { const x = sc[b.dataset.v]; b.insertAdjacentHTML('beforeend', feetHTML(x.s) + feetHTML(x.a)); });
   toast(p.scanApproved ? 'تقطيع اعتمده الشاعر.' : `تقطيع آلي على بحر ${p.meter}، لم يعتمده الشاعر.`);
 }
 const immerse = () => import('./stage.mjs').then(m => { const y = innerHeight / 2, k = $$('.bayt', poem).findIndex(b => b.getBoundingClientRect().bottom > y * .6); m.default(p, Math.max(0, k), v => { $(`[data-v="${v}"]`, poem).scrollIntoView({ block: 'center' }); act('immerse').focus({ preventScroll: true }); }); });
