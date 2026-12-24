@@ -4,7 +4,7 @@
 import math, os, io
 import uharfbuzz as hb
 from fontTools.ttLib import TTFont
-G, E, I, K = '#C2A16B', '#102B29', '#F5F0E6', '#16191D'
+G, E, I, K = '#C9AA73', '#102622', '#F1E7D2', '#171919'
 OUT = 'static/brand'; os.makedirs(OUT, exist_ok=True)
 
 def nib(pts, w, ang=24):

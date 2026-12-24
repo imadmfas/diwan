@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
-import { norm, findRange, nVerses, stripMarks, esc } from '../src/lib/arabic.mjs'; import { scan, detect, rawi } from '../src/lib/arud.mjs'; import { toText, fromText } from '../src/client/format.mjs';
+import { norm, findRange, nVerses, stripMarks, esc } from '../src/lib/arabic.mjs'; import { scan, detect, rawi, scanPoem, qafiya, rhymeLetters } from '../src/lib/arud.mjs'; import { toText, fromText } from '../src/client/format.mjs';
 const P = fs.readdirSync('content/poems').map(f => JSON.parse(fs.readFileSync('content/poems/' + f)));
 test('سلامة قاعدة البيانات', () => { const ids = new Set(P.map(p => p.id)); assert.equal(ids.size, P.length); for (const p of P) { assert.ok(p.title && p.meter && p.verses.length, p.id); for (const v of p.verses) assert.ok(v.s.trim() && v.a.trim(), p.id); for (const n of p.notes || []) assert.ok(n.at <= p.verses[n.v][n.h ? 'a' : 's'].length); } });
 test('التحرير لا يغيّر حرفًا من النص', () => { for (const p of P) { const t = toText(p), r = fromText(t.text, t.notes); assert.deepEqual(r.verses, p.verses, p.id); assert.deepEqual(r.notes, p.notes, p.id); } });
@@ -8,3 +8,7 @@ test('البحور على شواهد معروفة', () => { for (const [t, m] of
 test('الروي', () => { assert.deepEqual([rawi(['عَلى مَعانيهِ', 'في مَبانيهِ']).letter, rawi(['نَحوَ البِداياتِ', 'كُلَّ حَكاياتي']).letter, rawi(['قَد غَرِقوا']).mode], ['ه', 'ت', 'مضمومة']); });
 test('تمييز العدد', () => assert.deepEqual([1, 2, 5, 11, 100, 652].map(nVerses), ['بيت واحد', 'بيتان', '٥ أبيات', '١١ بيتًا', '١٠٠ بيت', '٦٥٢ بيتًا']));
 test('تعقيم المخرجات', () => assert.equal(esc('<img onerror="x">'), '&lt;img onerror=&quot;x&quot;&gt;'));
+
+test('الزحافات والعلل على شواهد معروفة', () => { const c = (t, m) => scan(t, m).map(x => x.change).join('|'); assert.equal(c('بِسِقطِ اللِوى بَينَ الدَخولِ فَحَومَلِ', 'الطويل'), '||قبض|قبض'); assert.equal(c('الخَيلُ وَاللَيلُ وَالبَيداءُ تَعرِفُني', 'البسيط'), '|||خبن'); assert.equal(c('سَلوا قَلبي غَداةَ سَلا وَثابا', 'الوافر'), 'عصب||قطف'); assert.equal(c('وُلِدَ الهُدى فَالكائِناتُ ضِياءُ', 'الكامل'), '|إضمار|قطع'); });
+test('ألقاب القافية وحروفها', () => { const q = (t, m) => qafiya(scan(t, m)); assert.equal(q('بِسِقطِ اللِوى بَينَ الدَخولِ فَحَومَلِ', 'الطويل'), 'المتدارك'); assert.equal(q('وَالسَيفُ وَالرُمحُ وَالقِرطاسُ وَالقَلَمُ', 'البسيط'), 'المتراكب'); assert.equal(q('وَفَمُ الزَمانِ تَبَسُّمٌ وَثَناءُ', 'الكامل'), 'المتواتر'); assert.match(rhymeLetters(['وَثَناءُ']), /مردوفة/); assert.match(rhymeLetters(['العَزائِمُ']), /مؤسَّسة/); });
+test('لقب القافية واحد في كل قصيدة من الديوان', () => { for (const p of P) { const s = new Set(scanPoem(p.verses, p.meter).filter(x => x.a).map(x => qafiya(x.a))); assert.equal(s.size, 1, p.title); } });

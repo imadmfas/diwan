@@ -1,7 +1,7 @@
 // يبني المنصة الساكنة من content/ إلى dist/. التشغيل: npm run build
 // SITE_URL يغيّر العنوان (مثل https://diwan.murshiduk.com/) دون تعديل الشفرة.
 import fs from 'node:fs'; import path from 'node:path'; import { createHash } from 'node:crypto'; import { build } from 'esbuild';
-import * as T from './src/templates.mjs'; import { scan, rawi } from './src/lib/arud.mjs'; import { words, stripMarks } from './src/lib/arabic.mjs';
+import * as T from './src/templates.mjs'; import { scanPoem, rawi, qafiya, rhymeLetters } from './src/lib/arud.mjs'; import { BABS } from './src/lib/babs.mjs'; import { words, stripMarks } from './src/lib/arabic.mjs';
 const J = f => JSON.parse(fs.readFileSync(f, 'utf8')), OUT = 'dist', now = new Date().toISOString();
 const site = J('content/site.json'), d = J('content/diwan.json'), pages = J('content/pages.json');
 const url = (process.env.SITE_URL || site.url).replace(/\/?$/, '/'), B = new URL(url).pathname;
@@ -10,7 +10,8 @@ const P = fs.readdirSync('content/poems').filter(f => f.endsWith('.json')).map(f
 if (!P.length) throw Error('لا توجد قصائد منشورة');
 for (const p of P) {
   p.rawi = p.rawiFixed || rawi(p.verses.map(v => v.a));
-  let ok = 0; for (const v of p.verses) for (const h of 'sa') if (scan(v[h], p.meter)) ok++;
+  const sc = scanPoem(p.verses, p.meter), qf = {}; let ok = 0; for (const x of sc) { ok += !!x.s + !!x.a; const q = qafiya(x.a); if (q) qf[q] = (qf[q] || 0) + 1; }
+  p.qafiya = Object.entries(qf).sort((a, b) => b[1] - a[1])[0]?.[0]; p.rhyme = rhymeLetters(p.verses.map(v => v.a));
   p.scan = { ok, total: p.verses.length * 2 };
   p.og = fs.existsSync(`static/og/${p.id}.jpg`) ? `og/${p.id}.jpg` : null; p.notes ??= [];
 }
@@ -23,9 +24,6 @@ for (const p of P) for (const v of p.verses) for (const w of words(v.s + ' ' + v
 for (const w of Object.keys(freq)) if (/^[وفبل]/.test(w) && w.length > 4 && freq[w.slice(1)] >= 2) { freq[w.slice(1)] += freq[w]; delete freq[w]; }
 const tally = f => { const o = {}; for (const p of P) for (const k of [].concat(f(p))) if (k) (o[k] ??= [0, 0]), o[k][0]++, o[k][1] += p.verses.length; return Object.entries(o).map(([k, [n, v]]) => [k, n, v]).sort((a, b) => b[1] - a[1] || b[2] - a[2]); };
 const st = { verses: P.reduce((n, p) => n + p.verses.length, 0), words: nw, notes: P.reduce((n, p) => n + p.notes.length, 0), meters: tally(p => p.meter), rawis: tally(p => p.rawi.letter), themes: tally(p => p.analysis?.themes || []).map(x => x.slice(0, 2)), top: Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 14) };
-// ---- شريط الرحلة: جرّة قلم بين ست محطات
-const pts = []; for (let i = 0; i <= 240; i++) { const t = i / 240; pts.push([50 + 34 * Math.sin(t * Math.PI * 5.5 + .4), t * 600]); }
-const w = 5, ribbon = 'M' + [...pts.map(([x, y]) => [x + w, y + 3]), ...pts.reverse().map(([x, y]) => [x - w, y - 3])].map(q => q.map(n => n.toFixed(1)).join(' ')).join('L') + 'Z';
 // ---- الملفات
 fs.rmSync(OUT, { recursive: true, force: true }); fs.cpSync('static', OUT, { recursive: true });
 const wr = (f, s) => { f = path.join(OUT, f); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, s); };
@@ -34,19 +32,19 @@ const js = Object.keys(r.metafile.outputs).find(f => /\/app-/.test(f)).slice(OUT
 const css = (await build({ entryPoints: ['src/styles.css'], minify: true, bundle: true, write: false, external: ['*.woff2'] })).outputFiles[0].text.replaceAll('url("/fonts', `url("${B}fonts`).replaceAll('url(/fonts', `url(${B}fonts`);
 const cssf = `css/s-${createHash('sha1').update(css).digest('hex').slice(0, 8)}.css`; wr(cssf, css);
 wr('theme.js', fs.readFileSync('src/theme.js'));
-const C = { site, d, pages, P, st, url, B, js, css: cssf, ribbon, install: '' };
-const html = { 'index.html': T.home(C), 'diwan/index.html': T.library(C), 'iktashif/index.html': T.discover(C), 'bahth/index.html': T.search(C), 'mukhtabar/index.html': T.lab(C), 'arqam/index.html': T.stats(C), 'shair/index.html': T.poet(C), 'maktabati/index.html': T.me(C), 'bitaqa/index.html': T.studio(C), 'ittisal/index.html': T.contact(C), '404.html': T.e404(C), 'admin/index.html': T.admin(C) };
-P.forEach((p, i) => html[`qasida/${p.id}/index.html`] = T.poemPage(C, p, P[i - 1], P[i + 1])); pages.forEach(p => html[`${p.id}/index.html`] = T.legal(C, p));
+const C = { site, d, pages, P, st, url, B, js, css: cssf, install: '', memory: J('content/memory.json') };
+const html = { 'index.html': T.home(C), 'diwan/index.html': T.library(C), 'iktashif/index.html': T.discover(C), 'bahth/index.html': T.search(C), 'mukhtabar/index.html': T.lab(C), 'arqam/index.html': T.stats(C), 'shair/index.html': T.poet(C), 'maktabati/index.html': T.me(C), 'bitaqa/index.html': T.studio(C), 'ittisal/index.html': T.contact(C), '404.html': T.e404(C), 'isal/index.html': T.ask(C), 'dhakira/index.html': T.memory(C), 'dirasat/index.html': T.studiesPage(C), 'asma/index.html': T.listen(C), 'admin/index.html': T.admin(C) };
+P.forEach((p, i) => html[`qasida/${p.id}/index.html`] = T.poemPage(C, p, P[i - 1], P[i + 1])); d.babs.forEach(b => html[`bab/${BABS[b.n].slug}/index.html`] = T.babPage(C, b)); pages.forEach(p => html[`${p.id}/index.html`] = T.legal(C, p));
 for (const [f, s] of Object.entries(html)) wr(f, s);
-wr('data/diwan.json', JSON.stringify({ title: d.title, poet: d.poet, babs: d.babs, url, featured: site.featured, today: site.poemOfDay, poems: P.map(({ status, og, ...p }) => ({ ...p, plain: stripMarks(p.title) })) }));
-wr('manifest.webmanifest', JSON.stringify({ name: 'رحلة روح، ديوان شعر', short_name: 'رحلة روح', description: 'ديوان أ.د. عماد محمد فرحان الدليمي', lang: 'ar', dir: 'rtl', start_url: B, scope: B, id: B, display: 'standalone', background_color: '#102B29', theme_color: '#102B29', categories: ['books', 'education'], icons: [[192, 'any'], [512, 'any'], [512, 'maskable']].map(([s, p]) => ({ src: `${B}icons/${p === 'maskable' ? 'maskable-' : ''}${s}.png`, sizes: `${s}x${s}`, type: 'image/png', purpose: p })), shortcuts: [['الديوان', 'diwan/'], ['البحث', 'bahth/'], ['مكتبتي', 'maktabati/']].map(([name, u]) => ({ name, url: B + u })) }));
+wr('data/diwan.json', JSON.stringify({ title: d.title, poet: d.poet, babs: d.babs, url, featured: site.featured, today: site.poemOfDay, poems: P.map(({ status, og, story, ...p }) => ({ ...p, plain: stripMarks(p.title) })) }));
+wr('manifest.webmanifest', JSON.stringify({ name: 'رحلة روح، ديوان شعر', short_name: 'رحلة روح', description: 'ديوان أ.د. عماد محمد فرحان الدليمي', lang: 'ar', dir: 'rtl', start_url: B, scope: B, id: B, display: 'standalone', background_color: '#102622', theme_color: '#102622', categories: ['books', 'education'], icons: [[192, 'any'], [512, 'any'], [512, 'maskable']].map(([s, p]) => ({ src: `${B}icons/${p === 'maskable' ? 'maskable-' : ''}${s}.png`, sizes: `${s}x${s}`, type: 'image/png', purpose: p })), shortcuts: [['الديوان', 'diwan/'], ['البحث', 'bahth/'], ['مكتبتي', 'maktabati/']].map(([name, u]) => ({ name, url: B + u })) }));
 const pub = Object.entries(html).filter(([, s]) => !s.includes('content="noindex"')).map(([f]) => url + f.replace('index.html', ''));
 wr('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${pub.map(u => `<url><loc>${u}</loc></url>`).join('')}</urlset>`);
 wr('robots.txt', `User-agent: *\nAllow: /\nDisallow: ${B}admin/\nSitemap: ${url}sitemap.xml\n`); wr('.nojekyll', '');
 if (process.env.CNAME) wr('CNAME', process.env.CNAME);
 // ---- عامل الخدمة: يحفظ الديوان كله للقراءة دون اتصال
 const all = fs.readdirSync(OUT, { recursive: true, withFileTypes: true }).filter(e => e.isFile()).map(e => path.relative(OUT, path.join(e.parentPath, e.name)).replaceAll('\\', '/'));
-const pre = all.filter(f => !/^(og|media|admin|brand\/(?!icon|mark-white))|sitemap|robots|nojekyll|CNAME|js\/admin/.test(f)).map(f => B + f.replace(/index\.html$/, ''));
+const pre = all.filter(f => !/^(og|media|admin|art\/(?!.*(800|tall))|brand\/(?!icon|mark-white))|sitemap|robots|nojekyll|CNAME|js\/admin/.test(f)).map(f => B + f.replace(/index\.html$/, ''));
 const ver = createHash('sha1'); all.sort().forEach(f => ver.update(f).update(fs.readFileSync(path.join(OUT, f))));
 wr('sw.js', fs.readFileSync('src/sw.js', 'utf8').replace('__V__', ver.digest('hex').slice(0, 10)).replace('__PRE__', JSON.stringify(pre)).replace('__B__', B));
 console.log(`${P.length} قصيدة، ${st.verses} بيتًا، ${st.words} كلمة، ${Object.keys(html).length} صفحة، تخزين مسبق ${pre.length} ملفًا`);

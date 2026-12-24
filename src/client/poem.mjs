@@ -5,7 +5,7 @@ function layout() { // عمودان إن اتسعت الشاشة لأطول بي
   const m = S.set.layout || 'auto'; poem.classList.toggle('center', m === 'center'); poem.classList.remove('stack'); poem.style.removeProperty('--sw');
   if (m === 'center') return; const room = poem.parentElement.clientWidth;
   let need = 0; const wide = innerWidth >= 760 && m !== 'stack';
-  if (wide) { need = Math.max(...$$('.txt', poem).map(t => t.scrollWidth)) + 5.2 * 16; poem.style.width = ''; }
+  if (wide) { need = Math.max(...$$('.txt', poem).map(t => t.scrollWidth)) + 5.6 * 16; poem.style.width = ''; }
   if (!wide || need > room || poem.scrollWidth > room + 1) { poem.classList.add('stack'); poem.style.setProperty('--sw', '34rem'); }
 }
 const originals = new Map();
@@ -15,15 +15,15 @@ function marks() {
 }
 function settings() {
   const s = S.set, r = (k, l, min, max, step, def) => `<label>${l}<input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${parseFloat(s[k]) || def}"></label>`;
-  const g = (k, l, o, cur) => `<fieldset class="seg"><legend>${l}</legend>${o.map(([v, t]) => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${v === cur}">${t}</button>`).join('')}</fieldset>`;
-  const base = innerWidth < 760 ? 1.4 : 1.62, dl = $('#settings');
-  dl.innerHTML = `<div class="set"><h2>إعدادات القراءة</h2>${g('theme', 'الخلفية', [['day', 'عاجي'], ['sepia', 'ورقي معتّق'], ['night', 'حبري']], root.dataset.theme)}${g('font', 'الخط', [['amiri', 'أميري'], ['naskh', 'نسخ'], ['ruqaa', 'رقعة'], ['kufi', 'كوفي']], s.font || 'amiri')}${r('fs', 'حجم الخط', 1.1, 2.8, .05, base)}${r('lh', 'تباعد الأسطر', 1.6, 2.8, .1, 2)}${r('gap', 'المسافة بين الأبيات', 0, 2, .1, .55)}${g('layout', 'عرض القصيدة', [['auto', 'تلقائي'], ['stack', 'متتابع'], ['center', 'متوسّط']], s.layout || 'auto')}${g('marks', 'التشكيل', [['on', 'ظاهر'], ['off', 'مخفي']], s.marks === false ? 'off' : 'on')}<div class="row"><button type="button" class="close" data-act="close">تم</button><button type="button" class="close" data-reset>استعادة الأصل</button></div></div>`;
-  dl.oninput = e => { const k = e.target.dataset.k; if (!k) return; s[k] = e.target.value + (k === 'lh' ? '' : 'rem'); root.style.setProperty('--' + k, s[k]); save(); layout(); };
-  dl.onchange = null;
-  $$('.seg button', dl).forEach(b => b.onclick = () => { const { k, v } = b.dataset; $$(`button[data-k=${k}]`, dl).forEach(x => x.setAttribute('aria-pressed', x === b)); if (k === 'theme') setTheme(v); else { s[k] = k === 'marks' ? v === 'on' : v; if (k === 'font') root.dataset.font = v; save(); if (k === 'marks') marks(); } document.fonts.ready.then(layout); });
-  $('[data-reset]', dl).onclick = () => { S.set = { theme: s.theme }; save(); ['fs', 'lh', 'gap'].forEach(k => root.style.removeProperty('--' + k)); delete root.dataset.font; marks(); layout(); dl.close(); toast('عادت الإعدادات إلى أصلها.'); };
+  const g = (k, l, o, cur, c = '') => `<fieldset class="seg ${c}"><legend>${l}</legend>${o.map(([v, t, x]) => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${v === cur}"${x ? ` style="--c:${x}"` : ''}>${t}</button>`).join('')}</fieldset>`;
+  const base = innerWidth < 760 ? 1.42 : 1.62, dl = $('#settings'), v = p?.verses[0] || { s: '' };
+  dl.innerHTML = `<div class="set"><p class="pvw" aria-hidden="true">${esc(v.s)}</p><h2>إعدادات القراءة</h2>${g('theme', 'الخلفية', [['day', 'عاجي', '#F1E7D2'], ['white', 'أبيض', '#fff'], ['sepia', 'ورقي معتّق', '#E3D2B0'], ['emerald', 'زمردي', '#102622'], ['night', 'حبري', '#171919']], root.dataset.theme, 'sw')}${g('font', 'خط القصيدة', [['amiri', 'أميري'], ['naskh', 'نسخ'], ['ruqaa', 'رقعة'], ['kufi', 'كوفي']], s.font || 'amiri')}${g('wt', 'سماكة الخط', [['400', 'عادية'], ['700', 'عريضة']], s.wt || '400')}${r('fs', 'حجم الخط', 1.1, 3, .05, base)}${r('lh', 'تباعد الأسطر', 1.6, 2.8, .05, 2.05)}${r('gap', 'المسافة بين الأبيات', 0, 2, .05, .55)}${r('col', 'المسافة بين الصدر والعجز', 1, 6, .2, 2.8)}${g('layout', 'عرض القصيدة', [['auto', 'تلقائي'], ['stack', 'صدر فوق عجز'], ['center', 'متوسّط']], s.layout || 'auto')}${g('marks', 'التشكيل', [['on', 'ظاهر'], ['off', 'مخفي']], s.marks === false ? 'off' : 'on')}${g('nums', 'أرقام الأبيات', [['on', 'ظاهرة'], ['off', 'مخفية']], s.nums === false ? 'off' : 'on')}<div class="row"><button type="button" class="close" data-act="close">تم</button><button type="button" class="close" data-reset>استعادة الأصل</button></div></div>`;
+  dl.oninput = e => { const k = e.target.dataset.k; if (!k) return; s[k] = e.target.value + (k === 'lh' ? '' : k === 'col' ? 'em' : 'rem'); root.style.setProperty('--' + k, s[k]); save(); layout(); };
+  $$('.seg button', dl).forEach(b => b.onclick = () => { const { k, v } = b.dataset; $$(`button[data-k=${k}]`, dl).forEach(x => x.setAttribute('aria-pressed', x === b)); if (k === 'theme') setTheme(v); else { s[k] = k === 'marks' || k === 'nums' ? v === 'on' : v; if (k === 'font') root.dataset.font = v; if (k === 'wt') root.style.setProperty('--wt', v); save(); if (k === 'marks') marks(); if (k === 'nums') nums(); } document.fonts.ready.then(layout); });
+  $('[data-reset]', dl).onclick = () => { S.set = { theme: s.theme, view: s.view }; save(); ['fs', 'lh', 'gap', 'col', 'wt'].forEach(k => root.style.removeProperty('--' + k)); delete root.dataset.font; marks(); nums(); layout(); dl.close(); toast('عادت الإعدادات إلى أصلها.'); };
   open(dl);
 }
+const nums = () => poem.classList.toggle('nonum', S.set.nums === false);
 function select(v, on = !sel.has(v)) {
   on ? sel.add(v) : sel.delete(v); const b = $(`[data-v="${v}"]`, poem); b.toggleAttribute('data-sel', on); $('.vn', b).setAttribute('aria-pressed', on);
   const n = sel.size, bar = $('.selbar'); bar.hidden = !n; $('b', bar).textContent = n ? nVerses(n) : '';
@@ -31,16 +31,11 @@ function select(v, on = !sel.has(v)) {
 const chosen = () => [...sel].sort((a, b) => a - b), clear = () => [...sel].forEach(v => select(v, false));
 async function scanView(btn) {
   const on = btn.getAttribute('aria-pressed') !== 'true'; btn.setAttribute('aria-pressed', on); $$('.ft', poem).forEach(x => x.remove()); if (!on) return;
-  const { scan } = await import('../lib/arud.mjs'), { feetHTML } = await import('./feet.mjs');
-  $$('.bayt', poem).forEach(b => { const v = p.verses[b.dataset.v]; b.insertAdjacentHTML('beforeend', feetHTML(scan(v.s, p.meter)) + feetHTML(scan(v.a, p.meter))); });
-  toast('تقطيع آلي على بحر ' + p.meter + '.');
+  const { scanPoem } = await import('../lib/arud.mjs'), { feetHTML } = await import('./feet.mjs');
+  const sc = scanPoem(p.verses, p.meter); $$('.bayt', poem).forEach(b => { const x = sc[b.dataset.v]; b.insertAdjacentHTML('beforeend', feetHTML(x.s) + feetHTML(x.a)); });
+  toast(p.scanApproved ? 'تقطيع اعتمده الشاعر.' : `تقطيع آلي على بحر ${p.meter}، لم يعتمده الشاعر.`);
 }
-function immerse() {
-  document.body.classList.add('immersed'); const x = document.createElement('button'); x.className = 'exit'; x.textContent = 'عودة'; document.body.append(x);
-  const upd = () => { const m = innerHeight * .45; $$('.bayt', poem).forEach(b => { const r = b.getBoundingClientRect(); b.classList.toggle('near', r.top < m + 90 && r.bottom > m - 90); }); };
-  const out = () => { document.body.classList.remove('immersed'); x.remove(); removeEventListener('scroll', upd); removeEventListener('keydown', key); if (document.fullscreenElement) document.exitFullscreen(); act('immerse').focus(); }, key = e => e.key === 'Escape' && out();
-  x.onclick = out; addEventListener('scroll', upd, { passive: true }); addEventListener('keydown', key); poem.scrollIntoView(); upd(); x.focus(); document.documentElement.requestFullscreen?.().catch(() => {});
-}
+const immerse = () => import('./stage.mjs').then(m => { const y = innerHeight / 2, k = $$('.bayt', poem).findIndex(b => b.getBoundingClientRect().bottom > y * .6); m.default(p, Math.max(0, k), v => { $(`[data-v="${v}"]`, poem).scrollIntoView({ block: 'center' }); act('immerse').focus({ preventScroll: true }); }); });
 function shareSheet() {
   const s = $('#share'), url = d.url + `qasida/${id}/`, t = encodeURIComponent(`«${p.plain}» من ديوان رحلة روح`), u = encodeURIComponent(url);
   s.innerHTML = `<div class="set"><h2>مشاركة القصيدة</h2><div class="links">${navigator.share ? '<button data-s="native">مشاركة عبر التطبيقات</button>' : ''}<button data-s="link">نسخ الرابط</button><button data-s="text">نسخ القصيدة كاملة</button><a href="${B}bitaqa/?p=${id}&v=${(p.excerpt || 0) + 1}">بطاقة مصورة</a><a href="https://wa.me/?text=${t}%20${u}" target="_blank" rel="noopener">واتساب</a><a href="https://t.me/share/url?url=${u}&text=${t}" target="_blank" rel="noopener">تيليغرام</a><a href="https://www.facebook.com/sharer/sharer.php?u=${u}" target="_blank" rel="noopener">فيسبوك</a><button data-s="col">إضافة إلى مجموعة</button></div><button class="close" data-act="close">إغلاق</button></div>`;
@@ -54,7 +49,7 @@ function collect(s) {
 function noteSheet(html) { const n = $('#note'); n.innerHTML = html; return open(n); }
 export default async function () {
   S.hist = [{ p: id, t: Date.now() }, ...S.hist.filter(h => h.p !== id)].slice(0, 60); save();
-  act('fav').setAttribute('aria-pressed', S.fav.includes(id)); if (S.set.marks === false) marks(); layout(); document.fonts.ready.then(layout); addEventListener('resize', layout);
+  act('fav').setAttribute('aria-pressed', S.fav.includes(id)); if (S.set.marks === false) marks(); nums(); layout(); document.fonts.ready.then(layout); addEventListener('resize', layout);
   d = await db(); p = d.by[id];
   poem.addEventListener('click', e => {
     const f = e.target.closest('.fn'); if (f) { const n = p.notes[f.dataset.n - 1]; noteSheet(`<div class="set"><h2>${esc(n.word)}</h2><p class="v">${esc(n.text)}</p><button class="close" data-act="close">إغلاق</button></div>`); return; }

@@ -8,7 +8,7 @@ def ok(n, c, x=''):
 srv = subprocess.Popen(['node', 'tools/serve.mjs'], env={**os.environ, 'PORT': '4199'}, stdout=subprocess.DEVNULL); time.sleep(1)
 AXE = open('node_modules/axe-core/axe.min.js').read()
 ids = [json.load(open('content/poems/' + f))['id'] for f in os.listdir('content/poems')]
-PAGES = ['', 'diwan/', 'iktashif/?hal=hope', 'bahth/?q=النور', 'mukhtabar/', 'arqam/', 'shair/', 'maktabati/', 'bitaqa/', 'huquq/', 'ittisal/', 'admin/', 'qasida/sifr-algharib/']
+PAGES = ['', 'diwan/', 'iktashif/?hal=hope', 'bahth/?q=النور', 'mukhtabar/', 'arqam/', 'shair/', 'maktabati/', 'bitaqa/', 'isal/?q=ماذا قال عن الصبر؟', 'dhakira/', 'dirasat/', 'asma/', 'bab/marafi-alwajd/', 'huquq/', 'ittisal/', 'admin/', 'qasida/sifr-algharib/']
 try:
   with sync_playwright() as p:
     b = p.chromium.launch(executable_path=sys.argv[1] if len(sys.argv) > 1 else None, args=['--no-sandbox', '--no-proxy-server'])
@@ -35,31 +35,60 @@ try:
     ok('لا تمرير أفقي على ٧ مقاسات لكل الصفحات', not over, over[:6]); ok('الأشطر كلها داخل حدود البيت', not tiny, tiny[:6])
     # إمكانية الوصول
     bad = []
-    for th in ('day', 'night', 'sepia'):
-        c = ctx(390, 844, service_workers='block', reduced_motion='reduce'); c.add_init_script(f"localStorage.setItem('rihlat-rooh','{{\"set\":{{\"theme\":\"{th}\"}}}}')"); g = c.new_page()
+    for th in ('day', 'white', 'sepia', 'night', 'emerald'):
+        c = ctx(390, 844, service_workers='block', reduced_motion='reduce'); c.add_init_script(f"try{{localStorage.setItem('rihlat-rooh','{{\"set\":{{\"theme\":\"{th}\"}}}}')}}catch(e){{}}"); g = c.new_page()
         for u in PAGES:
             g.goto(U + u); g.wait_for_timeout(350); g.evaluate(AXE)
             for v in g.evaluate("axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag21aa','wcag22aa']}).then(r=>r.violations.map(v=>v.id+' '+v.nodes.slice(0,2).map(n=>n.target+' '+(n.any[0]?.message||'')).join(' ; ')))"): bad.append((th, u, v))
         c.close()
-    ok('معايير WCAG 2.2 AA الآلية في الأوضاع الثلاثة', not bad, '\n   '.join(map(str, bad[:12])))
+    ok('معايير WCAG 2.2 AA الآلية في الأوضاع الخمسة', not bad, '\n   '.join(map(str, bad[:12])))
     # القراءة
     c = ctx(390, 844, permissions=['clipboard-read', 'clipboard-write'], service_workers='block', accept_downloads=True); g = c.new_page(); g.goto(U + 'qasida/mukabadat-alqarid/'); g.wait_for_timeout(500)
+    up = lambda: (g.mouse.move(195, 400), g.mouse.wheel(0, 900), g.wait_for_timeout(250), g.mouse.wheel(0, -500), g.wait_for_timeout(600))  # الصعود يعيد الأشرطة
     clip = lambda: g.evaluate('navigator.clipboard.readText()')
     g.click('[data-act=fav]'); g.click('.vn >> nth=0'); g.click('.vn >> nth=1'); g.click('[data-act=v-copy]'); g.wait_for_timeout(200); t = clip()
     ok('نسخ بيتين مع العزو', t.count('…') == 2 and 'عماد محمد فرحان' in t and 'نسجتُ من نبضِ وجداني حكاياتي' in t, t)
     g.click('.vn >> nth=2'); g.click('[data-act=v-save]'); g.click('.vn >> nth=3'); g.click('[data-act=v-note]'); g.fill('#note textarea', 'ملاحظة <b>اختبار</b>'); g.click('#note .btn')
     g.click('.fn >> nth=0'); ok('الحاشية تفتح نصها', 'القَريض' in g.inner_text('#note')); g.click('#note .close')
-    g.click('.bar [data-act=settings]'); g.click('#settings [data-v=off]'); g.click('#settings [data-v=night]'); g.click('#settings [data-v=naskh]'); g.click('#settings .close >> nth=0')
+    up(); g.click('.bar [data-act=settings]'); g.click('#settings [data-v=off]'); g.click('#settings [data-v=night]'); g.click('#settings [data-v=naskh]'); g.click('#settings .close >> nth=0')
     hid = g.inner_text('#b1 .sh >> nth=0'); g.click('.vn >> nth=0'); g.click('[data-act=v-copy]'); g.wait_for_timeout(200)
     ok('إخفاء التشكيل بصري والنسخ يحفظ الأصل', hid == 'نسجت من نبض وجداني حكاياتي' and 'نسجتُ' in clip(), hid)
     g.reload(); g.wait_for_timeout(400); ok('الإعدادات تبقى بعد إعادة الفتح', g.evaluate('document.documentElement.dataset.theme') == 'night' and g.inner_text('#b1 .sh >> nth=0') == hid)
-    g.click('.bar [data-act=scan]'); g.wait_for_selector('.ft'); ok('التقطيع يظهر تحت كل شطر', g.locator('.ft').count() == 108 and g.locator('.ft.no').count() == 0)
-    g.click('.bar [data-act=immerse]'); g.wait_for_timeout(300); a = g.is_hidden('.top'); g.click('.exit'); ok('القراءة الهادئة تخفي الواجهة وتعيدها', a and g.is_visible('.top'))
-    g.click('.bar [data-act=share]'); g.click('[data-s=col]'); g.fill('#share input', 'للأمسية'); g.click('#share .btn')
+    up(); g.click('.bar [data-act=scan]'); g.wait_for_selector('.ft'); ok('التقطيع يظهر تحت كل شطر', g.locator('.ft').count() == 108 and g.locator('.ft.no').count() == 0)
+    up(); g.click('.bar [data-act=immerse]'); g.wait_for_selector('.stage .one'); a = g.inner_text('.stage .one'); g.keyboard.press('ArrowLeft'); g.wait_for_timeout(200); z = g.inner_text('.stage .one'); g.click('[data-k=mode]'); g.wait_for_selector('.stage .all p.near'); n = g.locator('.stage .all p').count(); g.click('[data-k=mode]'); o = g.inner_text('.stage output'); g.keyboard.press('Escape'); g.wait_for_timeout(200)
+    ok('القراءة الغامرة: بيتًا بيتًا والقصيدة كاملة والعودة', a != z and n == 54 and '٥٤' in o and g.locator('.stage').count() == 0 and g.is_visible('#b1'), [a, z, n, o])
+    up(); g.click('.bar [data-act=share]'); g.click('[data-s=col]'); g.fill('#share input', 'للأمسية'); g.click('#share .btn')
     g.evaluate('document.querySelector("#b20").scrollIntoView({block:"center"})'); g.wait_for_timeout(700)
     g.goto(U + 'maktabati/'); g.wait_for_selector('#me h2'); t = g.inner_text('#me'); ok('مكتبتي تعرض المحفوظ كله', all(x in t for x in ['القصائد المفضلة', 'للأمسية', 'ملاحظة <b>اختبار</b>', 'سجل القراءة', 'وقفت عند البيت']), t[:300])
     with g.expect_download() as dl: g.click('[data-x=out]')
     f = dl.value.path(); g.click('[data-x=wipe]'); g.click('[data-x=wipe]'); w = 'اضغط «المفضلة»' in g.inner_text('#me'); g.set_input_files('#me input[type=file]', {'name': 'x.json', 'mimeType': 'application/json', 'buffer': open(f, 'rb').read()}); g.wait_for_timeout(200); ok('تصدير المكتبة ومسحها واستيرادها', w and 'للأمسية' in g.inner_text('#me'))
+    # الأشرطة لا تحجب الأبيات أثناء النزول، وآخر بيت يُقرأ كاملًا
+    cov = []
+    for w, h in ((320, 640), (390, 844), (768, 1024), (844, 390), (1024, 768), (1440, 900)):
+        c2 = ctx(w, h, service_workers='block'); q = c2.new_page(); q.goto(U + 'qasida/bad-alhuzn-fajr/'); q.wait_for_timeout(400)
+        HIT = "()=>{const B=[...document.querySelectorAll('.bar,.dock,.top')].map(e=>[e,e.getBoundingClientRect()]).filter(([e,r])=>getComputedStyle(e).display!='none'&&r.height&&r.top<innerHeight&&r.bottom>0);return [...document.querySelectorAll('.sh')].filter(s=>{const q=s.getBoundingClientRect();return B.some(([e,b])=>q.top<b.bottom-1&&q.bottom>b.top+1&&q.left<b.right&&q.right>b.left)}).length}"
+        for _ in range(6):
+            q.mouse.move(w / 2, h / 2); q.mouse.wheel(0, h * .6); q.wait_for_timeout(480); n = q.evaluate(HIT)
+            if n: cov.append((w, n))
+        c2.close()
+    ok('الأشرطة لا تحجب أي شطر أثناء القراءة على ٦ مقاسات', not cov, cov)
+    # الصفحة الرئيسية: لا تكرار بين الافتتاح وقصيدة اليوم والمختارات في ٤٠ يومًا متتاليًا
+    c2 = ctx(390, 844, service_workers='block'); q = c2.new_page(); dup = []
+    for k in range(0, 40):
+        q.clock.set_fixed_time(1798200000000 + k * 86400000); q.goto(U); q.wait_for_selector('#today h3'); t = q.eval_on_selector_all('.hv,#today .v,.feat .v,.poetq .v', 'a=>a.map(x=>x.textContent.trim())'); L = q.eval_on_selector_all('#today a[href*=qasida],.feat a', 'a=>a.map(x=>x.pathname)')
+        if len(set(t)) != len(t) or len(set(L)) != len(L): dup.append(k)
+    ok('لا يتكرر بيت ولا قصيدة في الرئيسية خلال ٤٠ يومًا', not dup, dup); c2.close()
+    # اسأل الديوان: كل بيت معروض موجود حرفيًا في القاعدة
+    DB = {(v['s'], v['a']) for f in ids for v in json.load(open(f'content/poems/{f}.json'))['verses']}; bad = []
+    for t in ('ماذا قال عن الصبر؟', 'أبيات عن العراق', 'الحب', 'اكتب لي بيتًا جديدًا عن البحر', 'قصيدة في رمضان'):
+        g.goto(U + 'isal/'); g.fill('#aq', t); g.keyboard.press('Enter'); g.wait_for_timeout(250); V = g.eval_on_selector_all('#ar .v', 'a=>a.map(x=>[...x.children].map(y=>y.textContent))'); bad += [x for x in V if tuple(x) not in DB]; bad += [] if V else [t]
+    g.fill('#aq', 'الديناصورات'); g.keyboard.press('Enter'); g.wait_for_timeout(200); a = 'لا يوجد في الديوان' in g.inner_text('#aa'); g.fill('#aq', 'اكتب لي بيتًا عن الليل'); g.keyboard.press('Enter'); g.wait_for_timeout(200); a = a and 'لا تنظم هذه الصفحة شعرًا' in g.inner_text('#aa'); g.fill('#aq', 'ما معنى القريض؟'); g.keyboard.press('Enter'); g.wait_for_timeout(200); z = 'الشِّعر' in g.inner_text('#aa'); g.fill('#aq', 'كم بيتًا في الديوان؟'); g.keyboard.press('Enter'); g.wait_for_timeout(200)
+    ok('اسأل الديوان لا يعرض إلا نصوص القاعدة', not bad and a and z and '٦٥٢' in g.inner_text('#aa'), [bad[:2], a, z])
+    # الإحصاءات محسوبة من القاعدة: إعادة حساب مستقلة
+    P = [json.load(open(f'content/poems/{f}.json')) for f in ids]; ar = lambda n: str(n).translate(str.maketrans('0123456789', '٠١٢٣٤٥٦٧٨٩')); wd = sum(len(re.sub(r'[^\u0621-\u064A\s]', ' ', re.sub('[\u064B-\u0652\u0670]', '', v[h])).split()) for p in P for v in p['verses'] for h in 'sa'); mt = {}
+    for p in P: mt[p['meter']] = mt.get(p['meter'], 0) + 1
+    g.goto(U + 'arqam/'); t = g.inner_text('.big3'); B = {x[0]: x[1] for x in g.eval_on_selector_all('.charts section:first-child li', 'a=>a.map(x=>[x.children[0].textContent,x.querySelector("b").textContent])')}
+    ok('الإحصاءات تطابق حسابًا مستقلًا من القاعدة', all(ar(n) in t for n in (33, 652, wd, 52)) and B == {k: ar(v) for k, v in mt.items()}, [t, wd, B])
     # البحث
     def find(q, **k):
         g.goto(U + 'bahth/'); g.fill('#q', q); [g.select_option(f'[name={x}]', y) for x, y in k.items()]; g.wait_for_timeout(300); return g.locator('#res li').count(), g.inner_text('#res')
@@ -73,11 +102,16 @@ try:
     g.goto(U + 'mukhtabar/'); g.click('#t3'); g.fill('#uv', 'سَلوا قَلبي غَداةَ سَلا وَثابا'); ok('تقطيع شطر حر', 'الوافر' in g.inner_text('#uo')); g.click('#t2'); ok('مقارنة قصيدتين', g.locator('.cmp tr').count() == 7)
     # الاستوديو
     from io import BytesIO; from PIL import Image
-    g.goto(U + 'bitaqa/?p=samir-alshir&v=1,2'); g.wait_for_timeout(700); sz = []
+    g.goto(U + 'bitaqa/?p=samir-alshir&v=1,2'); g.wait_for_timeout(900); sz = []; tp = []
     for s in ('sq', 'port', 'story', 'land'):
         g.click(f'[data-v={s}]'); g.wait_for_timeout(250)
         with g.expect_download() as dl: g.click('[data-x=save]')
         sz.append(Image.open(dl.value.path()).size)
+    g.click('[data-v=sq]')
+    for t in g.eval_on_selector_all('[data-k=tpl]', 'a=>a.map(x=>x.dataset.v)'): g.click(f'[data-v={t}]'); g.wait_for_timeout(260); tp.append(g.evaluate("(()=>{const c=document.querySelector('#cv'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let h=0;for(let i=0;i<d.length;i+=4001)h=(h*31+d[i])|0;return h})()"))
+    g.check('[name=hd]'); g.wait_for_timeout(500)
+    with g.expect_download() as dl: g.click('[data-x=save]')
+    ok('١٢ قالبًا متمايزًا ودقة مضاعفة', len(set(tp)) == 12 and Image.open(dl.value.path()).size == (2160, 2160), tp)
     ok('تصدير البطاقات بمقاساتها الأربعة', sz == [(1080, 1080), (1080, 1350), (1080, 1920), (1920, 1080)], sz); c.close()
     # دون اتصال
     c = ctx(390, 844); g = c.new_page(); g.goto(U); g.evaluate('navigator.serviceWorker.ready'); g.wait_for_timeout(2500); srv.terminate(); srv.wait(); c.set_offline(True)
@@ -118,6 +152,11 @@ try:
     n = json.loads(FS['content/poems/ikhtibar.json']); ok('إضافة قصيدة بحاشية وفحص عروضي', a and n['notes'][0]['word'] == 'حومل' and n['status'] == 'draft')
     g.click('[data-e=ikhtibar]'); g.click('[data-x=del]'); g.click('[data-x=del]'); g.wait_for_selector('[data-new]'); g.click('[data-go=review]'); g.click('[data-ok=udi]'); g.wait_for_timeout(400); g.click('[data-go=home]'); g.click('[data-u="1"]'); g.click('.btn'); g.wait_for_timeout(400); g.click('[data-go=poet]'); g.fill('[name=bio]', 'سيرة'); g.click('form .btn'); g.wait_for_timeout(400); s = json.loads(FS['content/site.json'])
     ok('الحذف والاعتماد وترتيب الأقسام والسيرة', 'content/poems/ikhtibar.json' not in FS and json.loads(FS['content/poems/udi.json'])['analysis']['approved'] and s['home'][0] == 'journey' and s['bio'] == 'سيرة' and s['repo'], [LOG, s['home']])
+    g.click('[data-go=sections]'); f = g.locator('form[data-l=studies]'); f.locator('[data-add]').click(); f.locator('[name=title]').fill('دراسة اختبار'); f.locator('[name=author]').fill('باحث'); f.locator('[name=poem]').select_option('udi'); f.locator('.btn').click(); g.wait_for_timeout(400); f = g.locator('form[data-l=memory]'); f.locator('[data-add]').click(); f.locator('[name=title]').fill('ذكرى'); f.locator('[name=text]').fill('نص'); f.locator('[name=verses]').fill('1، 2'); f.locator('.btn').click(); g.wait_for_timeout(400); g.click('[data-go=list]'); g.click('[data-e=udi]'); g.fill('[name=story]', 'قصة اختبار'); g.click('.btn >> text=احفظ في المنصة'); g.wait_for_selector('[data-new]')
+    s = json.loads(FS['content/site.json']); u = json.loads(FS['content/poems/udi.json']); ok('إدارة الدراسات والذاكرة والقصة من اللوحة', s['studies'][0]['poem'] == 'udi' and s['memory'][0]['verses'] == [1, 2] and u['story'] == 'قصة اختبار' and s['bio'] == 'سيرة')
+    # بناء نسخة فيها محتوى الأقسام للتحقق من ظهورها، ثم حذفها
+    import shutil, tempfile; T = tempfile.mkdtemp(); shutil.copytree('.', T + '/d', ignore=shutil.ignore_patterns('node_modules', 'dist', '.git')); os.symlink(os.path.abspath('node_modules'), T + '/d/node_modules'); u['audio'] = {'file': 't.wav'}; open(T + '/d/content/poems/udi.json', 'w').write(json.dumps(u)); open(T + '/d/content/site.json', 'w').write(json.dumps(s)); subprocess.run(['node', 'build.mjs'], cwd=T + '/d', check=True, stdout=subprocess.DEVNULL); X = lambda f: open(f'{T}/d/dist/{f}').read()
+    ok('الأقسام الجديدة تظهر وتُربط عند إضافة محتواها', 'قصة اختبار' in X('qasida/udi/index.html') and 'دراسة اختبار' in X('qasida/udi/index.html') and 'اسمعها من شاعرها' in X('index.html') and 'دراسة اختبار' in X('dirasat/index.html') and 'ذكرى' in X('dhakira/index.html') and 'udi' in X('asma/index.html') and 'dirasat/' in X('sitemap.xml')); shutil.rmtree(T)
     c.close(); b.close(); ok('لا أخطاء في وحدة تحكم المتصفح', not [e for e in E if '401' not in e and 'about:blank' not in e], E[:5])
 finally: srv.terminate()
 f = [n for n, c in R if not c]; print(f'\n{len(R) - len(f)} من {len(R)} ناجح'); sys.exit(bool(f))
