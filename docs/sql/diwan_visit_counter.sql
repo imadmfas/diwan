@@ -12,8 +12,8 @@ create function public.diwan_visit(add boolean default true) returns bigint
 language plpgsql security definer set search_path = '' as $$
 declare r bigint;
 begin
-  if add then update diwan.counter set n = n + 1 returning n into r;
-  else select n into r from diwan.counter; end if;
+  if add then update diwan.counter set n = n + 1 where id returning n into r;
+  else select n into r from diwan.counter where id; end if;
   return r;
 end $$;
 revoke all on function public.diwan_visit(boolean) from public;
