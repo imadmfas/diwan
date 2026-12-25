@@ -11,6 +11,7 @@ export function answer(d, q) {
   if (/^كم/.test(n)) { const v = d.poems.reduce((a, p) => a + p.verses.length, 0); if (/بيت|ابيات/.test(n) && !W.some(w => !STOP.has(w) && !['ديوان', 'بيت', 'بيتا', 'ابيات'].includes(w))) return { ...out, note: 'count', n: v, kind: 'verses' }; if (/قصيد|قصائد/.test(n) && !W.some(w => !STOP.has(w) && !['ديوان', 'قصيده', 'قصائد'].includes(w))) return { ...out, note: 'count', n: d.poems.length, kind: 'poems' }; }
   if (/(^| )(اكتب|انظم|الف|اكمل|ارتجل|ولد)( |$)/.test(n)) out.note = 'compose'; // لا يُنظم شعر على لسان الشاعر
   const keys = W.filter(w => (!STOP.has(w) || (w === 'بحر' && /البحر/.test(n) && !/علي البحر|بحر ال/.test(n))) && w.length > 1 && !/^(اكتب|انظم|الف|اكمل|ارتجل|ولد|جديد|جديدا|جديده)$/.test(w));
+  if (!keys.length && W.includes('شعر')) keys.push('شعر'); // «ماذا قال عن الشعر؟»
   // معنى كلمة: من حواشي الديوان
   for (const p of d.poems) for (const x of p.notes) if (keys.some(k => k.length > 2 && bare(norm(x.word)).split(' ').some(w => bare(w) === k))) out.glossary.push({ p, x });
   // قصيدة باسمها، أو على بحر

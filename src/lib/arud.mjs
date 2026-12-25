@@ -203,3 +203,5 @@ export function rawi(ajz) {
   const [c, n] = top(tally);
   return { letter: c, mode: HAR[top(mv)[0]], agree: n, total: ajz.length };
 }
+/** تفعيلات البحر في أصلها، للعرض وحده */
+export const origin = m => ORIG[BASE[m] || m] || [];

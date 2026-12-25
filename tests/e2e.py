@@ -22,17 +22,20 @@ try:
         r = g.goto(U + u); links |= set(g.eval_on_selector_all('a[href]', 'a=>a.map(x=>x.href.split("#")[0].split("?")[0]).filter(h=>h.startsWith(location.origin))')); assert r.status == 200, u
     ok(f'الروابط الداخلية ({len(links)}) سليمة', all(c.request.get(l).status == 200 for l in links))
     anchors = g.goto(U + 'diwan/#bab-4') and g.locator('#bab-4').count(); ok('صفحة خطأ مصممة', c.request.get(U + 'la-shay/').status == 404 and anchors); c.close()
-    over, tiny, wrap = [], [], []
-    for w in (320, 375, 390, 430, 768, 1024, 1440):
-        c = ctx(w, 844, service_workers='block'); g = c.new_page()
+    over, tiny, broad = [], [], []
+    for w in (320, 375, 390, 430, 768, 1024, 1440, 1920, 2560):
+        c = ctx(w, 844 if w < 1920 else w * 9 // 16, service_workers='block'); g = c.new_page()
         for u in PAGES + [f'qasida/{i}/' for i in ids]:
             g.goto(U + u); g.wait_for_timeout(60)
             if g.evaluate('document.documentElement.scrollWidth>innerWidth+1||document.body.scrollWidth>innerWidth+1'): over.append((w, u))
+            if w >= 1920:
+                g.wait_for_timeout(250); x = g.evaluate("(()=>{let l=1e9,r=0;const W=document.createTreeWalker(document.body,4),R=document.createRange();while(W.nextNode()){const n=W.currentNode;if(!n.data.trim()||n.parentElement.closest('dialog,.skip,#toast,script,noscript')||getComputedStyle(n.parentElement).visibility=='hidden')continue;R.selectNodeContents(n);for(const b of R.getClientRects())if(b.width){l=Math.min(l,b.left);r=Math.max(r,b.right)}}return[r-l,(l+r)/2-innerWidth/2]})()")
+                if x[0] > 1300 or abs(x[1]) > 130: broad.append((w, u, x))
             if u.startswith('qasida'):
                 g.evaluate('document.fonts.ready')
                 if g.evaluate('[...document.querySelectorAll(".sh")].some(s=>{const r=s.getBoundingClientRect(),q=s.closest(".bayt").getBoundingClientRect();return s.scrollWidth>s.clientWidth+2&&getComputedStyle(s).display!="inline"||r.left<q.left-1||r.right>q.right+1})'): tiny.append((w, u))
         c.close()
-    ok('لا تمرير أفقي على ٧ مقاسات لكل الصفحات', not over, over[:6]); ok('الأشطر كلها داخل حدود البيت', not tiny, tiny[:6])
+    ok('المحتوى محدود العرض ومتوسط على 1920 و2560 في كل الصفحات', not broad, broad[:6]); ok('لا تمرير أفقي على ٩ مقاسات لكل الصفحات', not over, over[:6]); ok('الأشطر كلها داخل حدود البيت', not tiny, tiny[:6])
     # إمكانية الوصول
     bad = []
     for th in ('day', 'white', 'sepia', 'night', 'emerald'):
@@ -72,6 +75,31 @@ try:
             if n: cov.append((w, n))
         c2.close()
     ok('الأشرطة لا تحجب أي شطر أثناء القراءة على ٦ مقاسات', not cov, cov)
+    # عند السكون: لا شريط فوق النص في أول الصفحة، ولا بعد الصعود والتوقف
+    rest = []
+    for w, h in ((320, 640), (375, 667), (390, 844), (430, 932), (768, 1024)):
+        c2 = ctx(w, h, service_workers='block'); q = c2.new_page(); q.goto(U + 'qasida/bad-alhuzn-fajr/'); q.wait_for_timeout(500); a = q.evaluate(HIT); bn = q.evaluate("document.querySelector('.banner').offsetHeight/innerHeight"); first = q.evaluate("document.querySelector('#b1').getBoundingClientRect().bottom<innerHeight")
+        q.mouse.move(w / 2, h / 2); q.mouse.wheel(0, 1500); q.wait_for_timeout(400); q.mouse.wheel(0, -400); q.wait_for_timeout(400); up1 = q.locator('.rail.float').count(); q.wait_for_timeout(5300); z = q.evaluate(HIT.replace("'.bar,.dock,.top'", "'.bar,.dock'"))
+        if a or z or not up1 or bn > (.56 if h < 700 else .42 if w < 760 else .48) or not first: rest.append((w, a, z, up1, round(bn, 2), first))
+        c2.close()
+    ok('الهاتف: صورة الافتتاح قصيرة والبيت الأول ظاهر والشريط لا يحجب شطرًا عند السكون', not rest, rest)
+    # الشطران: الزيادة بين الكلمات محدودة، والحافتان مستقيمتان، والنص المعروض هو نص القاعدة حرفًا بحرف
+    c2 = ctx(1440, 900, service_workers='block'); q = c2.new_page(); gap = []; txt = []
+    for i in ids:
+        q.goto(U + f'qasida/{i}/'); q.wait_for_timeout(220); m = q.evaluate("(()=>{const P=document.querySelector('#poem'),fs=parseFloat(getComputedStyle(P).fontSize),L=P.getBoundingClientRect().left,R=document.createRange();let g=0,e=0;for(const s of P.querySelectorAll('.sh')){g=Math.max(g,parseFloat(s.style.wordSpacing)||0);if(!P.classList.contains('stack')&&s.classList.contains('aj')){R.selectNodeContents(s);e=Math.max(e,Math.abs(R.getBoundingClientRect().left-s.getBoundingClientRect().left))}}return[g/fs,e,[...P.querySelectorAll('.txt')].map(t=>[...t.querySelectorAll('.sh')].map(x=>x.textContent))]})()")
+        if m[0] > .126 or m[1] > 1.5: gap.append((i, m[:2]))
+        if m[2] != [[v['s'], v['a']] for v in json.load(open(f'content/poems/{i}.json'))['verses']]: txt.append(i)
+    ok('المسافة المضافة بين الكلمات لا تجاوز ثُمن حجم الخط وحافة العجز مستقيمة', not gap, gap[:5]); ok('النص المعروض في المتصفح يطابق القاعدة في ٣٣ قصيدة', not txt, txt)
+    # المشهد الافتتاحي: ظاهر من أول رسم، متماسك، وزر القصيدة العشوائية باسمه
+    q.route('**/js/**', lambda r: r.abort()); q.goto(U, wait_until='commit'); q.wait_for_selector('.cta .btn'); h = q.evaluate("[...document.querySelectorAll('.hc *')].every(e=>+getComputedStyle(e).opacity==1&&!e.getAnimations().length)"); E[:] = [e for e in E if '/js/' not in e and 'ERR_FAILED' not in e]; q.unroute('**/js/**')
+    q.goto(U); r = q.evaluate("(()=>{const a=['.title','.en','.poet','.hv','.cta'].map(s=>document.querySelector(s).getBoundingClientRect());return[Math.max(...a.map(x=>x.right))-Math.min(...a.map(x=>x.right)),Math.max(...a.slice(1).map((x,i)=>x.top-a[i].bottom))]})()"); q.click('text=فاجئني بقصيدة'); q.wait_for_url('**/qasida/**'); ok('الافتتاح ظاهر فورًا ومجموعته متماسكة وزر «فاجئني بقصيدة» يعمل', h and r[0] < 24 and r[1] < 40, [h, r]); c2.close()
+    # المختبر البصري: المجاميع متسقة والمصطلحات تُشرح
+    c2 = ctx(1280, 900, service_workers='block'); q = c2.new_page(); lb = []
+    for i in ids:
+        q.goto(U + f'mukhtabar/?p={i}'); q.wait_for_selector('.map i'); m = q.evaluate("(()=>{const n=s=>+s.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\\D/g,''),B=[...document.querySelectorAll('.lc section')].map(s=>[...s.querySelectorAll('.bars b')].reduce((a,b)=>a+n(b.textContent),0)),c=[...document.querySelectorAll('.cards .sub')].map(x=>n(x.textContent.split('من').at(-1)));return[B[0],B[1],document.querySelectorAll('.map i:not(.no)').length,document.querySelectorAll('.map .ch').length,c[4]]})()")
+        if not (m[0] == m[2] == m[4] and m[1] == m[3]): lb.append((i, m))
+    ok('المختبر: مجموع الرسوم يطابق عدد التفعيلات في ٣٣ قصيدة', not lb, lb[:4]); q.goto(U + 'mukhtabar/?p=ala-atlal-layla'); q.wait_for_selector('.scs .tm'); q.click('.bars .tm >> nth=0'); t = q.inner_text('#term'); q.click('#term .close'); ok('المختبر: شرح المصطلح ومصدره', 'الساكن' in t and 'ص' in t and not q.is_visible('#term'), t)
+    q.goto(U + 'isal/?q=ما معنى القريض؟'); q.wait_for_selector('.gl a'); l = q.get_attribute('.gl a', 'href'); q.goto(U + 'isal/?q=أبيات عن القريض'); q.wait_for_selector('#ar li'); n1 = q.locator('.fnl').count(); q.click('.gl a >> nth=0') if q.locator('.gl a').count() else q.goto('http://localhost:4199' + l); q.wait_for_timeout(400); ok('اسأل الديوان: الحاشية ورابط موضع البيت', '#b' in l and n1 > 0 and q.locator('.bayt:target').count() == 1, [l, n1]); c2.close()
     # الصفحة الرئيسية: لا تكرار بين الافتتاح وقصيدة اليوم والمختارات في ٤٠ يومًا متتاليًا
     c2 = ctx(390, 844, service_workers='block'); q = c2.new_page(); dup = []
     for k in range(0, 40):
@@ -114,8 +142,8 @@ try:
     ok('١٢ قالبًا متمايزًا ودقة مضاعفة', len(set(tp)) == 12 and Image.open(dl.value.path()).size == (2160, 2160), tp)
     ok('تصدير البطاقات بمقاساتها الأربعة', sz == [(1080, 1080), (1080, 1350), (1080, 1920), (1920, 1080)], sz); c.close()
     # دون اتصال
-    c = ctx(390, 844); g = c.new_page(); g.goto(U); g.evaluate('navigator.serviceWorker.ready'); g.wait_for_timeout(2500); srv.terminate(); srv.wait(); c.set_offline(True)
-    g.goto(U + 'qasida/rayyanuna/'); a = g.locator('.bayt').count(); g.goto(U + 'bahth/?q=رمضان'); g.wait_for_timeout(500); ok('القراءة والبحث دون اتصال', a == 18 and g.locator('#res li').count() >= 2); c.close()
+    c = ctx(390, 844); g = c.new_page(); g.goto(U); g.evaluate('navigator.serviceWorker.ready'); g.wait_for_timeout(2500); inst = c.new_cdp_session(g).send('Page.getInstallabilityErrors')['installabilityErrors']; ok('قابلية التثبيت بلا موانع', not [x for x in inst if x['errorId'] != 'in-incognito'], inst); srv.terminate(); srv.wait(); c.set_offline(True)
+    g.goto(U + 'qasida/rayyanuna/'); a = g.locator('.bayt').count(); g.goto(U + "bahth/?q=رمضان"); g.wait_for_timeout(500); rs = g.locator("#res li").count(); m = g.goto(U + 'mukhtabar/?p=udi') and g.wait_for_selector('.map i') and g.locator('.map i').count(); ok('القراءة والبحث والمختبر دون اتصال', a == 18 and m > 20 and rs >= 2); c.close()
     srv = subprocess.Popen(['node', 'tools/serve.mjs'], env={**os.environ, 'PORT': '4199'}, stdout=subprocess.DEVNULL); time.sleep(1)
     # المشغل الصوتي بتسجيل اختباري لا يدخل المستودع
     wav = BytesIO(); w = wave.open(wav, 'wb'); w.setparams((1, 2, 8000, 0, 'NONE', '')); w.writeframes(struct.pack('<h', 0) * 8000 * 12); w.close()

@@ -2,11 +2,22 @@ import { $, $$, B, S, save, toast, db, open, copy, cite, pUrl, setTheme, toggleF
 const id = $('.qasida').dataset.id, poem = $('#poem'), root = document.documentElement; let d, p, sel = new Set();
 const act = n => $(`.bar [data-act=${n}]`);
 function layout() { // عمودان إن اتسعت الشاشة لأطول بيت، وإلا فصدر فوق عجز
-  const m = S.set.layout || 'auto'; poem.classList.toggle('center', m === 'center'); poem.classList.remove('stack'); poem.style.removeProperty('--sw');
+  const m = S.set.layout || 'auto'; poem.classList.toggle('center', m === 'center'); poem.classList.remove('stack'); poem.style.removeProperty('--sw'); const sh = $$('.sh', poem); sh.forEach(s => s.style.wordSpacing = '');
   if (m === 'center') return; const room = poem.parentElement.clientWidth;
   let need = 0; const wide = innerWidth >= 760 && m !== 'stack';
   if (wide) { need = Math.max(...$$('.txt', poem).map(t => t.scrollWidth)) + 5.6 * 16; poem.style.width = ''; }
-  if (!wide || need > room || poem.scrollWidth > room + 1) { poem.classList.add('stack'); poem.style.setProperty('--sw', '34rem'); }
+  if (!wide || need > room || poem.scrollWidth > room + 1) { poem.classList.add('stack'); poem.style.setProperty('--sw', '34rem'); return; }
+  // تقريب الشطرين إلى عرض واحد بزيادة لا تجاوز ثُمن حجم الخط بين الكلمات، وما بقي يُترك بين الصدر والعجز
+  const cap = parseFloat(getComputedStyle(poem).fontSize) / 8, R = document.createRange();
+  sh.map(s => { R.selectNodeContents(s); return [s, s.clientWidth - R.getBoundingClientRect().width, s.textContent.trim().split(' ').length - 1]; }).forEach(([s, free, n]) => { if (n && free > 1) s.style.wordSpacing = Math.min(cap, (free - 1) / n).toFixed(2) + 'px'; });
+  rail.style.setProperty('--rx', poem.offsetWidth / 2 + 100 + 'px');
+}
+// أدوات القراءة على الهاتف جزء من الصفحة قبل البيت الأول. فإذا تجاوزها القارئ ظهرت أسفل الشاشة عند الصعود وحده، ثم انسحبت
+const rail = $('.rail'); let idle;
+function dock() {
+  if (innerWidth >= 1000) return rail.classList.remove('float');
+  const on = rail.getBoundingClientRect().top < 56 && !root.classList.contains('down') && $('.qasida').getBoundingClientRect().bottom > innerHeight * .6;
+  rail.classList.toggle('float', on || rail.classList.contains('float') && rail.contains(document.activeElement) && document.activeElement.matches(':focus-visible')); clearTimeout(idle); if (on) idle = setTimeout(() => { if (!rail.contains(document.activeElement)) rail.classList.remove('float'); }, 5000);
 }
 const originals = new Map();
 function marks() {
@@ -26,13 +37,13 @@ function settings() {
 const nums = () => poem.classList.toggle('nonum', S.set.nums === false);
 function select(v, on = !sel.has(v)) {
   on ? sel.add(v) : sel.delete(v); const b = $(`[data-v="${v}"]`, poem); b.toggleAttribute('data-sel', on); $('.vn', b).setAttribute('aria-pressed', on);
-  const n = sel.size, bar = $('.selbar'); bar.hidden = !n; $('b', bar).textContent = n ? nVerses(n) : '';
+  const n = sel.size, bar = $('.selbar'); bar.hidden = !n; $('b', bar).textContent = n ? nVerses(n) : ''; if (on) { const c = b.getBoundingClientRect().bottom - bar.getBoundingClientRect().top + 12; if (c > 0) scrollBy({ top: c }); }
 }
 const chosen = () => [...sel].sort((a, b) => a - b), clear = () => [...sel].forEach(v => select(v, false));
 async function scanView(btn) {
   const on = btn.getAttribute('aria-pressed') !== 'true'; btn.setAttribute('aria-pressed', on); $$('.ft', poem).forEach(x => x.remove()); if (!on) return;
   const sc = await taqti(id), { feetHTML } = await import('./feet.mjs');
-  $$('.bayt', poem).forEach(b => { const x = sc[b.dataset.v]; b.insertAdjacentHTML('beforeend', feetHTML(x.s) + feetHTML(x.a)); });
+  $$('.bayt', poem).forEach(b => { const x = sc[b.dataset.v]; b.insertAdjacentHTML('beforeend', feetHTML(x.s, p.meter) + feetHTML(x.a, p.meter)); });
   toast(p.scanApproved ? 'تقطيع اعتمده الشاعر.' : `تقطيع آلي على بحر ${p.meter}، لم يعتمده الشاعر.`);
 }
 const immerse = () => import('./stage.mjs').then(m => { const y = innerHeight / 2, k = $$('.bayt', poem).findIndex(b => b.getBoundingClientRect().bottom > y * .6); m.default(p, Math.max(0, k), v => { $(`[data-v="${v}"]`, poem).scrollIntoView({ block: 'center' }); act('immerse').focus({ preventScroll: true }); }); });
@@ -52,7 +63,7 @@ export default async function () {
   act('fav').setAttribute('aria-pressed', S.fav.includes(id)); if (S.set.marks === false) marks(); nums(); layout(); document.fonts.ready.then(layout); addEventListener('resize', layout);
   d = await db(); p = d.by[id];
   poem.addEventListener('click', e => {
-    const f = e.target.closest('.fn'); if (f) { const n = p.notes[f.dataset.n - 1]; noteSheet(`<div class="set"><h2>${esc(n.word)}</h2><p class="v">${esc(n.text)}</p><button class="close" data-act="close">إغلاق</button></div>`); return; }
+    if (e.target.closest('.tm')) return; const f = e.target.closest('.fn'); if (f) { const n = p.notes[f.dataset.n - 1]; noteSheet(`<div class="set"><h2>${esc(n.word)}</h2><p class="v">${esc(n.text)}</p><button class="close" data-act="close">إغلاق</button></div>`); return; }
     if (String(getSelection())) return; const b = e.target.closest('.bayt'); if (b) select(+b.dataset.v);
   });
   const go = {
@@ -67,6 +78,6 @@ export default async function () {
   };
   $('.qasida').addEventListener('click', e => go[e.target.closest('[data-act]')?.dataset.act]?.());
   let tm; const mid = () => { const y = innerHeight / 2, b = $$('.bayt', poem).findLast(b => b.getBoundingClientRect().top < y); S.pos[id] = b ? +b.dataset.v : 0; save(); };
-  addEventListener('scroll', () => { clearTimeout(tm); tm = setTimeout(mid, 400); }, { passive: true });
+  addEventListener('scroll', () => { dock(); clearTimeout(tm); tm = setTimeout(mid, 400); }, { passive: true });
   if (new URLSearchParams(location.search).has('listen') && p.audio) go.listen();
 }

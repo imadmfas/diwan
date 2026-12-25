@@ -3,7 +3,7 @@
 يحتاج gcc و numpy و opencv-python-headless و cairocffi. الأعمال أصلية مولّدة بالشفرة، بلا صور خارجية."""
 import subprocess, sys, os, math, random, numpy as np, cv2, cairocffi as C
 D = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(D, '../../static/art'); os.makedirs(OUT, exist_ok=True)
-PV = len(sys.argv) > 1; W, H = (640, 400) if PV else (2000, 1250); K = W/2000
+PV = len(sys.argv) > 1; W, H = (640, 400) if PV else (2400, 1500); K = W/2000
 subprocess.run(['gcc', '-O3', '-march=native', '-ffast-math', '-fopenmp', D+'/scenes.c', '-o', '/tmp/scenes', '-lm'], check=True)
 def scene(n, w=W, h=H):
     a = np.frombuffer(subprocess.run(['/tmp/scenes', str(n), str(w), str(h)], capture_output=True).stdout, np.float32).reshape(h, w, 3)
@@ -27,7 +27,7 @@ def finish(img, name, sat=.86, vig=.42, grain=.016, tint=None):
     rng = np.random.default_rng(7); n = cv2.GaussianBlur(rng.normal(0, 1, (h, w)).astype(np.float32), (0, 0), .7); x = np.clip(x + n[..., None]*grain, 0, 1)
     u = (x[:, :, ::-1]*255).astype('uint8')
     if PV: return u
-    for sz, q in ((1600, 74), (800, 70)): cv2.imwrite(f'{OUT}/{name}-{sz}.webp', cv2.resize(u, (sz, sz*h//w), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_WEBP_QUALITY, q])
+    for sz, q in ((2400, 66), (1600, 74), (800, 70)): cv2.imwrite(f'{OUT}/{name}-{sz}.webp', cv2.resize(u, (sz, sz*h//w), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_WEBP_QUALITY, q])
     if name == 'hero': 
         p = u[:, int(w*.05):int(w*.05)+int(h*.62)]; cv2.imwrite(f'{OUT}/hero-tall.webp', cv2.resize(p, (820, int(820*p.shape[0]/p.shape[1])), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_WEBP_QUALITY, 70])
     return u
