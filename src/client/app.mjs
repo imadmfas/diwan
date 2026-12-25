@@ -17,6 +17,7 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; $
 let y0 = scrollY; const bar = () => { const y = Math.max(0, scrollY), r = document.documentElement.classList, end = innerHeight + y > document.documentElement.scrollHeight - 80; document.body.classList.toggle('past', y > innerHeight * .5); if (Math.abs(y - y0) < 8 && !end) return; r.toggle('down', y > y0 && y > 120 && !end); y0 = y; };
 addEventListener('scroll', bar, { passive: true }); bar(); addEventListener('pageshow', () => document.querySelectorAll('h2,h3').forEach(h => h.style.viewTransitionName = ''));
 mods[page]?.().then(m => m.default?.()).catch(e => { console.error(e); toast('حدث خطأ في تحميل الصفحة. أعد فتحها.'); });
+import('./guests.mjs').then(m => m.default());
 if ('serviceWorker' in navigator && page !== 'admin') {
   const had = !!navigator.serviceWorker.controller; let asked = false;
   navigator.serviceWorker.register(B + 'sw.js', { scope: B }).then(r => {

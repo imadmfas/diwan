@@ -12,8 +12,11 @@ PAGES = ['', 'diwan/', 'iktashif/?hal=hope', 'bahth/?q=النور', 'mukhtabar/'
 try:
   with sync_playwright() as p:
     b = p.chromium.launch(executable_path=sys.argv[1] if len(sys.argv) > 1 else None, args=['--no-sandbox', '--no-proxy-server'])
+    N = [1233]; ADD = []
+    def visit(r):
+        ADD.append(json.loads(r.request.post_data or '{}').get('add')); N[0] += 1; r.fulfill(json=N[0], headers={'access-control-allow-origin': '*', 'access-control-allow-headers': '*'})
     def ctx(w=1280, h=850, **k):
-        c = b.new_context(viewport={'width': w, 'height': h}, locale='ar-IQ', **k); c.set_default_timeout(8000)
+        c = b.new_context(viewport={'width': w, 'height': h}, locale='ar-IQ', **k); c.set_default_timeout(8000); c.route('https://*.supabase.co/**', visit)
         c.on('page', lambda g: (g.on('pageerror', lambda e: E.append(f'{g.url} {e}')), g.on('console', lambda m: E.append(f'{g.url} {m.text}') if m.type == 'error' and '404' not in m.text and g.url != 'about:blank' else None)))
         return c
     # الروابط والعرض على كل المقاسات
@@ -100,6 +103,14 @@ try:
         if not (m[0] == m[2] == m[4] and m[1] == m[3]): lb.append((i, m))
     ok('المختبر: مجموع الرسوم يطابق عدد التفعيلات في ٣٣ قصيدة', not lb, lb[:4]); q.goto(U + 'mukhtabar/?p=ala-atlal-layla'); q.wait_for_selector('.scs .tm'); q.click('.bars .tm >> nth=0'); t = q.inner_text('#term'); q.click('#term .close'); ok('المختبر: شرح المصطلح ومصدره', 'الساكن' in t and 'ص' in t and not q.is_visible('#term'), t)
     q.goto(U + 'isal/?q=ما معنى القريض؟'); q.wait_for_selector('.gl a'); l = q.get_attribute('.gl a', 'href'); q.goto(U + 'isal/?q=أبيات عن القريض'); q.wait_for_selector('#ar li'); n1 = q.locator('.fnl').count(); q.click('.gl a >> nth=0') if q.locator('.gl a').count() else q.goto('http://localhost:4199' + l); q.wait_for_timeout(400); ok('اسأل الديوان: الحاشية ورابط موضع البيت', '#b' in l and n1 > 0 and q.locator('.bayt:target').count() == 1, [l, n1]); c2.close()
+    # العداد: في كل الصفحات، يزيد مع كل فتح، ولا يحسب زيارات الاختبار، ويختفي عند تعذر الاتصال
+    c2 = ctx(390, 844, service_workers='block'); q = c2.new_page(); gs = []; v = []
+    for u in PAGES + ['qasida/udi/', 'khususiya/']:
+        q.goto(U + u); q.wait_for_selector('#guests.on', state='attached') if u != 'admin/' else None
+        if u != 'admin/': gs.append(q.inner_text('#guests').strip())
+    q.goto(U); q.wait_for_selector('#guests.on'); a = q.inner_text('#guests b'); q.reload(); q.wait_for_selector('#guests.on'); z = q.inner_text('#guests b')
+    q.route('https://*.supabase.co/**', lambda r: r.abort()); q.goto(U); q.wait_for_timeout(500); hid = not q.is_visible('#guests'); E[:] = [e for e in E if 'ERR_FAILED' not in e]
+    ok('عداد الضيوف في كل الصفحات ويزيد مع التكرار ويختفي دون خادم', all('ضيوف الديوان:' in x for x in gs) and a != z and hid and not any(ADD), [gs[:2], a, z, hid]); c2.close()
     # الصفحة الرئيسية: لا تكرار بين الافتتاح وقصيدة اليوم والمختارات في ٤٠ يومًا متتاليًا
     c2 = ctx(390, 844, service_workers='block'); q = c2.new_page(); dup = []
     for k in range(0, 40):

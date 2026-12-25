@@ -22,7 +22,7 @@ export function page(C, { path, title, desc, body, page = '', head = '', cls = '
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="${csp || "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' https:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'"}">
+<meta http-equiv="Content-Security-Policy" content="${csp || "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' https:; connect-src 'self' https://nkiuoebaiodtarlrawik.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'"}">
 <title>${esc(full)}</title>
 <meta name="description" content="${esc(desc)}">
 ${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${url}${path}">`}
@@ -45,6 +45,7 @@ ${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\
 <main id="main">${body}</main>
 <footer><div class="foot"><div>${wordmark('wm')}<p>ديوان شعر<br>${C.d.poet}</p></div>
 <nav aria-label="روابط الموقع">${C.pages.map(p => `<a href="${B}${p.id}/">${p.title}</a>`).join('')}<a href="${B}ittisal/">الاتصال بالمؤلف</a><a href="${B}arqam/">الديوان بالأرقام</a>${C.site.studies?.length ? `<a href="${B}dirasat/">الدراسات النقدية</a>` : ''}${C.P.some(p => p.audio) ? `<a href="${B}asma/">اسمعها من شاعرها</a>` : ''}</nav></div>
+${page === 'admin' ? '' : `<p class="guests" id="guests">${icon('cup')}<span>ضيوف الديوان: <b></b></span></p>`}
 <p class="copy">النصوص محفوظة الحقوق للشاعر.${C.install}</p></footer>
 <nav class="dock" aria-label="التنقل السريع">${[nav[0], nav[1], nav[2], ['maktabati/', 'المفضلة', 'heart']].map(([p, t, i]) => `<a href="${B}${p}"${cur(p)}>${icon(i)}<span>${t}</span></a>`).join('')}<button data-act="more" aria-haspopup="dialog">${icon('more')}<span>المزيد</span></button></nav>
 <dialog class="sheet" id="more" aria-label="المزيد"><div class="links">${[...(cls.includes('reading') ? [nav[0], nav[1], nav[2]] : []), ...nav.slice(3)].map(([p, t, i]) => `<a href="${B}${p}">${icon(i)}${t}</a>`).join('')}<button data-act="theme">${icon('moon')}تبديل الوضع الليلي</button><button data-act="install" hidden>${icon('download')}تثبيت التطبيق</button></div><button class="close" data-act="close">إغلاق</button></dialog>
