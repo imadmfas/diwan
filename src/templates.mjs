@@ -31,7 +31,7 @@ ${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" hr
 <meta property="og:image" content="${url}${ogImage || 'og/default.jpg'}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 <style>@media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}</style>
 <meta name="theme-color" content="#102622">
-<link rel="manifest" href="${B}manifest.webmanifest"><link rel="icon" href="${B}brand/icon.svg" type="image/svg+xml"><link rel="icon" href="${B}icons/32.png" sizes="32x32"><link rel="apple-touch-icon" href="${B}icons/180.png">
+<link rel="manifest" href="${B}manifest.webmanifest"><link rel="icon" href="${B}brand/icon.svg" type="image/svg+xml"><link rel="icon" href="${B}icons/32.png" sizes="32x32"><meta name="apple-mobile-web-app-title" content="رحلة روح"><link rel="apple-touch-icon" href="${B}icons/180.png">
 <link rel="preload" href="${B}fonts/amiri-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="${B}fonts/aref-ruqaa-arabic-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 ${['home', 'poem', 'bab'].includes(page) ? '' : `<link rel="preload" href="${B}fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin>`}<script src="${B}theme.js"></script><link rel="stylesheet" href="${B}${C.css}">
 <script type="module" src="${B}${C.js}"></script>${head}
@@ -45,10 +45,10 @@ ${ld ? `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\
 <main id="main">${body}</main>
 <footer><div class="foot"><div>${wordmark('wm')}<p>ديوان شعر<br>${C.d.poet}</p></div>
 <nav aria-label="روابط الموقع">${C.pages.map(p => `<a href="${B}${p.id}/">${p.title}</a>`).join('')}<a href="${B}ittisal/">الاتصال بالمؤلف</a><a href="${B}arqam/">الديوان بالأرقام</a>${C.site.studies?.length ? `<a href="${B}dirasat/">الدراسات النقدية</a>` : ''}${C.P.some(p => p.audio) ? `<a href="${B}asma/">اسمعها من شاعرها</a>` : ''}</nav></div>
-${page === 'admin' ? '' : `<p class="guests" id="guests">${icon('cup')}<span>ضيوف الديوان: <b></b></span></p>`}
+${page === 'admin' ? '' : `<button class="inb" data-act="install" hidden>${icon('phone')}ضع الديوان على شاشتك</button><p class="guests" id="guests">${icon('cup')}<span>ضيوف الديوان: <b></b></span></p>`}
 <p class="copy">النصوص محفوظة الحقوق للشاعر.${C.install}</p></footer>
 <nav class="dock" aria-label="التنقل السريع">${[nav[0], nav[1], nav[2], ['maktabati/', 'المفضلة', 'heart']].map(([p, t, i]) => `<a href="${B}${p}"${cur(p)}>${icon(i)}<span>${t}</span></a>`).join('')}<button data-act="more" aria-haspopup="dialog">${icon('more')}<span>المزيد</span></button></nav>
-<dialog class="sheet" id="more" aria-label="المزيد"><div class="links">${[...(cls.includes('reading') ? [nav[0], nav[1], nav[2]] : []), ...nav.slice(3)].map(([p, t, i]) => `<a href="${B}${p}">${icon(i)}${t}</a>`).join('')}<button data-act="theme">${icon('moon')}تبديل الوضع الليلي</button><button data-act="install" hidden>${icon('download')}تثبيت التطبيق</button></div><button class="close" data-act="close">إغلاق</button></dialog>
+<dialog class="sheet" id="more" aria-label="المزيد"><div class="links">${[...(cls.includes('reading') ? [nav[0], nav[1], nav[2]] : []), ...nav.slice(3)].map(([p, t, i]) => `<a href="${B}${p}">${icon(i)}${t}</a>`).join('')}<button data-act="theme">${icon('moon')}تبديل الوضع الليلي</button><button data-act="install" hidden>${icon('phone')}تثبيت على الشاشة الرئيسية</button></div><button class="close" data-act="close">إغلاق</button></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
 </body></html>`;
 }

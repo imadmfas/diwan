@@ -1,7 +1,7 @@
 import { $, $$, B, S, save, toast, db, open, setTheme, pUrl } from './core.mjs';
 const page = document.body.dataset.page;
 const mods = { home: () => import('./home.mjs'), poem: () => import('./poem.mjs'), library: () => import('./library.mjs'), ask: () => import('./ask.mjs'), discover: () => import('./discover.mjs'), search: () => import('./search.mjs'), lab: () => import('./lab.mjs'), me: () => import('./me.mjs'), studio: () => import('./studio.mjs'), admin: () => import('./admin.mjs') };
-let prompt;
+import start, { install, offer } from './install.mjs';
 document.addEventListener('click', async e => {
   const a = e.target.closest('[data-act]')?.dataset.act;
   if (a === 'theme') setTheme(['night', 'emerald'].includes(document.documentElement.dataset.theme) ? 'day' : 'night');
@@ -10,9 +10,9 @@ document.addEventListener('click', async e => {
   if (a === 'more') open('#more');
   if (a === 'close') e.target.closest('dialog').close();
   if (a === 'random') { const d = await db(); location.href = pUrl(d.poems[Math.floor(Math.random() * d.poems.length)].id); }
-  if (a === 'install' && prompt) { prompt.prompt(); prompt = null; }
+  if (a === 'install') install();
 });
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; $$('[data-act=install]').forEach(b => b.hidden = false); });
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); offer(e); }); start();
 // الأشرطة تنسحب عند النزول في النص وتعود عند الصعود، فلا تحجب بيتًا أثناء القراءة
 let y0 = scrollY; const bar = () => { const y = Math.max(0, scrollY), r = document.documentElement.classList, end = innerHeight + y > document.documentElement.scrollHeight - 80; document.body.classList.toggle('past', y > innerHeight * .5); if (Math.abs(y - y0) < 8 && !end) return; r.toggle('down', y > y0 && y > 120 && !end); y0 = y; };
 addEventListener('scroll', bar, { passive: true }); bar(); addEventListener('pageshow', () => document.querySelectorAll('h2,h3').forEach(h => h.style.viewTransitionName = ''));

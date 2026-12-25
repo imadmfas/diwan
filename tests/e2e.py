@@ -103,6 +103,19 @@ try:
         if not (m[0] == m[2] == m[4] and m[1] == m[3]): lb.append((i, m))
     ok('المختبر: مجموع الرسوم يطابق عدد التفعيلات في ٣٣ قصيدة', not lb, lb[:4]); q.goto(U + 'mukhtabar/?p=ala-atlal-layla'); q.wait_for_selector('.scs .tm'); q.click('.bars .tm >> nth=0'); t = q.inner_text('#term'); q.click('#term .close'); ok('المختبر: شرح المصطلح ومصدره', 'الساكن' in t and 'ص' in t and not q.is_visible('#term'), t)
     q.goto(U + 'isal/?q=ما معنى القريض؟'); q.wait_for_selector('.gl a'); l = q.get_attribute('.gl a', 'href'); q.goto(U + 'isal/?q=أبيات عن القريض'); q.wait_for_selector('#ar li'); n1 = q.locator('.fnl').count(); q.click('.gl a >> nth=0') if q.locator('.gl a').count() else q.goto('http://localhost:4199' + l); q.wait_for_timeout(400); ok('اسأل الديوان: الحاشية ورابط موضع البيت', '#b' in l and n1 > 0 and q.locator('.bayt:target').count() == 1, [l, n1]); c2.close()
+    # التثبيت: آيفون وأندرويد وداخل التطبيقات والحاسوب، والتأجيل، ووضع التطبيق
+    IP = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1'; AN = 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36'; res = {}
+    for n, ua, w in (('ios', IP, 320), ('fb', IP + ' [FBAN/FBIOS;FBAV/500]', 390), ('android', AN, 390)):
+        c2 = ctx(w, 780, service_workers='block', user_agent=ua, has_touch=True, is_mobile=True); q = c2.new_page(); q.goto(U + 'qasida/udi/'); q.wait_for_timeout(4600); poem = q.locator('#inst').count(); q.goto(U); q.wait_for_selector('#inst'); q.wait_for_timeout(400)
+        fit = q.evaluate("(()=>{const r=document.querySelector('#inst').getBoundingClientRect(),d=document.querySelector('.dock').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.bottom<=d.top+1&&document.documentElement.scrollWidth<=innerWidth})()")
+        if n == 'android':
+            q.evaluate("(()=>{const e=new Event('beforeinstallprompt',{cancelable:true});e.prompt=()=>window.__p=1;e.userChoice=Promise.resolve({outcome:'accepted'});dispatchEvent(e)})()"); q.click('#inst .btn'); q.wait_for_timeout(300); res[n] = poem == 0 and fit and q.evaluate('window.__p') == 1 and not q.locator('.inb').is_visible(); q.evaluate('sessionStorage.clear()'); q.goto(U); q.wait_for_timeout(4600); res[n] = res[n] and not q.locator('#inst').count()
+        else:
+            q.click('#inst .btn'); t = q.inner_text('#ins'); res[n] = poem == 0 and fit and ('إضافة إلى الشاشة الرئيسية' in t if n == 'ios' else 'Safari' in t and 'نسخ الرابط' in t); q.click('#ins .close'); q.evaluate('sessionStorage.clear()'); q.goto(U); q.wait_for_selector('#inst'); q.click('#inst .close'); q.evaluate('sessionStorage.clear()'); q.goto(U + 'diwan/'); q.wait_for_timeout(4600); res[n] = res[n] and not q.locator('#inst').count() and q.locator('footer .inb').is_visible()
+        c2.close()
+    c2 = ctx(390, 780, service_workers='block', user_agent=IP); c2.add_init_script("Object.defineProperty(navigator,'standalone',{get:()=>true})"); q = c2.new_page(); q.goto(U); q.wait_for_timeout(4600); res['app'] = not q.locator('#inst').count() and not q.locator('.inb').is_visible(); c2.close()
+    c2 = ctx(1280, 800, service_workers='block'); q = c2.new_page(); q.goto(U); q.wait_for_timeout(4600); res['pc'] = not q.locator('#inst').count() and not q.locator('.inb').is_visible(); c2.close()
+    ok('التثبيت: آيفون وأندرويد وداخل التطبيقات والتأجيل ووضع التطبيق', all(res.values()), res)
     # العداد: في كل الصفحات، يزيد مع كل فتح، ولا يحسب زيارات الاختبار، ويختفي عند تعذر الاتصال
     c2 = ctx(390, 844, service_workers='block'); q = c2.new_page(); gs = []; v = []
     for u in PAGES + ['qasida/udi/', 'khususiya/']:
